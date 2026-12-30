@@ -93,9 +93,10 @@ export async function extractZipTextBundle(bytes: Uint8Array): Promise<{ bundle:
   return { bundle: sections.join("\n\n").slice(0, 240_000), files };
 }
 
-const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024;
+/** Vercel's request body limit is ~4.5 MB; base64 adds ~33%, so keep files at 3 MB. */
+const MAX_ATTACHMENT_BYTES = 3 * 1024 * 1024;
 export const MAX_FILE_TEXT_CHARS = 24_000;
-export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 const SUPPORTED_IMAGE_TYPES = new Set([
   "image/jpeg",
   "image/png",

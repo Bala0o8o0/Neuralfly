@@ -9,14 +9,18 @@ import {
 } from "@/lib/ai/files";
 import type { AttachmentPart } from "@/types/neuralfly";
 
+/** Upload route only needs a few seconds on the free plan. */
+export const maxDuration = 30;
+
 const ExtractRequestSchema = z.object({
   filename: z.string().min(1).max(200),
   mimeType: z.string().max(120),
   /** Base64 file bytes (without data-URL prefix). */
-  base64: z.string().min(16).max(12_000_000),
+  base64: z.string().min(16).max(4_200_000),
 });
 
-const MAX_BYTES = 8 * 1024 * 1024;
+/** 3 MB files become ~4 MB as base64 — safely under Vercel's 4.5 MB body cap. */
+const MAX_BYTES = 3 * 1024 * 1024;
 const IMAGE_LIMIT = MAX_IMAGE_BYTES;
 
 /** Extract text from a user-attached PDF/Word/text file, or return an image data URL for vision models. */
@@ -42,7 +46,7 @@ export async function POST(req: NextRequest) {
     ) {
       if (bytes.byteLength > MAX_BYTES) {
         return NextResponse.json(
-          { error: "ZIP is too large. Please attach a project ZIP under 8 MB." },
+          { error: "ZIP is too large. Please attach a project ZIP under 3 MB." },
           { status: 400 }
         );
       }
@@ -62,7 +66,7 @@ export async function POST(req: NextRequest) {
       if (bytes.byteLength > IMAGE_LIMIT) {
         return NextResponse.json(
           {
-            error: `Image is ${(bytes.byteLength / 1024 / 1024).toFixed(1)} MB. Please use an image under 4 MB.`,
+            error: `Image is ${(bytes.byteLength / 1024 / 1024).toFixed(1)} MB. Please use an image under 3 MB.`,
           },
           { status: 400 }
         );
@@ -79,7 +83,7 @@ export async function POST(req: NextRequest) {
     if (bytes.byteLength > MAX_BYTES) {
       return NextResponse.json(
         {
-          error: `File is ${(bytes.byteLength / 1024 / 1024).toFixed(1)} MB. Please attach a file under 8 MB.`,
+          error: `File is ${(bytes.byteLength / 1024 / 1024).toFixed(1)} MB. Please attach a file under 3 MB.`,
         },
         { status: 400 }
       );

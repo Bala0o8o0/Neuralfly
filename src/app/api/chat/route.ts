@@ -1,7 +1,6 @@
 import { generateText, isStepCount, streamText, type ModelMessage } from "ai";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { waitForApproval } from "@/lib/ai/approvals";
 import { buildLanguageModel, isSlotConfigured } from "@/lib/ai/providers-server";
 import { buildAgentTools, getFriendlyToolLabel } from "@/lib/ai/tools";
 import { selectRelevantMemories } from "@/lib/ai/memory";
@@ -16,14 +15,43 @@ import type {
   ToolPermission,
 } from "@/types/neuralfly";
 
-const STEP_TIMEOUT_MS = 45_000;
-const MAX_AGENT_STEPS = 12;
+/**
+ * Vercel free-plan friendly limits:
+ * - a function can run at most 60s, so every chat round safely ends by 50s
+ * - up to 3 backup model providers per request
+ * - approvals pause the round and resume cleanly on the next request
+ */
+export const maxDuration = 60;
+
+const ROUND_BUDGET_MS = 50_000;
+const FIRST_RESPONSE_TIMEOUT_MS = 15_000;
+const IDLE_STEP_TIMEOUT_MS = 20_000;
+const MAX_AGENT_STEPS = 6;
+const MAX_PROVIDERS = 3;
 const LONG_THREAD_LIMIT = 16;
 const RECENT_MESSAGES_KEPT = 8;
 const SELF_CHECK_MIN_CHARS = 80;
 const MAX_REPAIR_ROUNDS = 1;
 
 type ServerTask = { title: string; status: "pending" | "in_progress" | "done" };
+
+class ApprovalPauseError extends Error {
+  constructor(public approvalId: string) {
+    super("Waiting for user approval");
+    this.name = "ApprovalPauseError";
+  }
+}
+
+/** Stable approval id for the same tool + detail so a resumed round matches it. */
+function approvalIdFor(toolName: string, detail: string): string {
+  let hash = 2166136261;
+  const input = `${toolName}::${detail}`;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `ap-${(hash >>> 0).toString(16)}`;
+}
 
 /** Extract markdown links [label](url) from plain answer text. */
 function extractMarkdownLinks(text: string): { label: string; url: string }[] {
@@ -114,7 +142,7 @@ const ChatRequestSchema = z.object({
   threadId: z.string().max(120).optional(),
   assistantId: z.string().max(120).optional(),
   systemPrompt: z.string().max(12_000).optional(),
-  apiKeys: z.array(ApiKeySlotSchema).max(10),
+  apiKeys: z.array(ApiKeySlotSchema).max(MAX_PROVIDERS),
   enabledTools: z
     .array(
       z.enum([
@@ -152,7 +180,7 @@ const ChatRequestSchema = z.object({
         name: z.string().max(200),
         mimeType: z.string().max(120),
         text: z.string().max(24_000).optional(),
-        dataUrl: z.string().max(6_000_000).optional(),
+        dataUrl: z.string().max(4_300_000).optional(),
         zipText: z.string().max(240_000).optional(),
         zipFiles: z.array(z.string().max(300)).max(80).optional(),
       })
@@ -190,6 +218,18 @@ const ChatRequestSchema = z.object({
     })
     .optional(),
   stream: z.boolean().optional(),
+  /** Decisions for paused approval buttons: approvalId -> true (approve) / false (skip). */
+  approvalDecisions: z.record(z.string(), z.boolean()).optional(),
+  /** The pending action the user just answered, so the resumed round can continue. */
+  approvalResume: z
+    .object({
+      approvalId: z.string().max(160),
+      approved: z.boolean(),
+      toolName: z.string().max(80).optional(),
+      label: z.string().max(200).optional(),
+      detail: z.string().max(1200).optional(),
+    })
+    .optional(),
 });
 
 function sanitizeErrorText(
@@ -543,6 +583,12 @@ export async function POST(req: NextRequest) {
       usePlan: body.agentOptions?.usePlan !== false,
       selfCheck: body.agentOptions?.selfCheck !== false,
     };
+    const approvalDecisions = body.approvalDecisions ?? {};
+    const approvalResume = body.approvalResume;
+    // Hard round deadline: finish safely before Vercel's 60s free-plan limit.
+    const roundDeadline = Date.now() + ROUND_BUDGET_MS;
+    const remainingMs = () => roundDeadline - Date.now();
+    const outOfTime = () => remainingMs() < 2000;
 
     // Long chats: keep the latest messages and summarize the older part.
     let workingMessages = nonEmptyMessages;
@@ -592,6 +638,11 @@ export async function POST(req: NextRequest) {
         ? `Saved memories about the user (use them when helpful):\n${savedMemories
             .map((m) => `- ${m}`)
             .join("\n")}`
+        : "",
+      approvalResume
+        ? approvalResume.approved
+          ? `The user APPROVED the pending action${approvalResume.label ? ` (${approvalResume.label})` : ""}. Call that tool again now with the same arguments to carry it out, then finish the user's original request.`
+          : `The user SKIPPED the pending action${approvalResume.label ? ` (${approvalResume.label})` : ""}. Do NOT call that tool again. Continue the user's original request without it and briefly tell the user it was skipped.`
         : "",
       threadSummary
         ? `Earlier in this chat (summary of older messages):\n${threadSummary}`
@@ -646,18 +697,49 @@ export async function POST(req: NextRequest) {
       current: null,
     };
 
-    // Try each slot in order until one emits a valid text-delta or tool-call
+    // Try each slot in order until one emits a valid text-delta or tool-call.
+    // Every round shares one 50s budget so the stream always ends cleanly.
     for (let i = 0; i < activeSlots.length; i++) {
+      if (i > 0 && remainingMs() < 3000) break;
       const slot = activeSlots[i];
+      const pauseRef: {
+        current: {
+          approvalId: string;
+          toolName: string;
+          label: string;
+          detail: string;
+        } | null;
+      } = { current: null };
+      let activeAbort: AbortController | null = null;
+
       const tools = buildAgentTools({
         enabledTools,
         toolKeys: body.toolKeys,
         modelKeys: body.apiKeys,
         zipBundle: zipAttachment?.zipText,
         requestApproval: async ({ toolName, label, detail }) => {
-          const approvalId = `ap-${Date.now()}-${Math.random()
-            .toString(36)
-            .slice(2, 8)}`;
+          const approvalId = approvalIdFor(toolName, detail);
+          const exact = approvalDecisions[approvalId];
+          let decided: boolean | undefined =
+            typeof exact === "boolean" ? exact : undefined;
+          if (
+            decided === undefined &&
+            approvalResume &&
+            (approvalResume.toolName === toolName ||
+              approvalResume.approvalId === approvalId)
+          ) {
+            decided = approvalResume.approved;
+          }
+          if (decided !== undefined) {
+            emitRef.current?.({
+              type: "approval-resolved",
+              approvalId,
+              approved: decided,
+            });
+            return decided;
+          }
+          if (body.stream === false) return false;
+          pauseRef.current = { approvalId, toolName, label, detail };
           emitRef.current?.({
             type: "approval-request",
             approvalId,
@@ -665,28 +747,32 @@ export async function POST(req: NextRequest) {
             label,
             detail,
           });
-          const approved = await waitForApproval(approvalId);
-          emitRef.current?.({
-            type: "approval-resolved",
-            approvalId,
-            approved,
-          });
-          return approved;
+          activeAbort?.abort(new ApprovalPauseError(approvalId));
+          throw new ApprovalPauseError(approvalId);
         },
       });
 
       const attemptSlot = async (withTools: boolean) => {
+        if (remainingMs() <= 1500) {
+          throw new Error("Round time budget reached");
+        }
         const model = buildLanguageModel(slot);
         const controller = new AbortController();
+        activeAbort = controller;
+        let receivedOutput = false;
+        const timeoutForNext = () =>
+          receivedOutput
+            ? Math.min(IDLE_STEP_TIMEOUT_MS, Math.max(500, remainingMs()))
+            : Math.min(FIRST_RESPONSE_TIMEOUT_MS, Math.max(500, remainingMs()));
         let timeoutId: ReturnType<typeof setTimeout> | null = setTimeout(
           () => controller.abort(new Error(`${slot.label} timed out`)),
-          STEP_TIMEOUT_MS
+          timeoutForNext()
         );
         const resetTimeout = () => {
           if (timeoutId) clearTimeout(timeoutId);
           timeoutId = setTimeout(
             () => controller.abort(new Error(`${slot.label} timed out`)),
-            STEP_TIMEOUT_MS
+            timeoutForNext()
           );
         };
         const clearTimer = () => {
@@ -725,14 +811,18 @@ export async function POST(req: NextRequest) {
         // Probe until we get either real output (text-delta / tool-call) or an error
         try {
           while (true) {
+            if (remainingMs() <= 500) {
+              throw new Error("Round time budget reached");
+            }
             const next = await iterator.next();
-            resetTimeout();
             if (next.done) {
               if (reasoningBuffer.trim()) {
                 queuedFirstParts.push({
                   type: "text-delta",
                   text: reasoningBuffer.trim(),
                 });
+                receivedOutput = true;
+                resetTimeout();
                 break;
               }
               if (!withTools) {
@@ -756,6 +846,8 @@ export async function POST(req: NextRequest) {
                     type: "text-delta",
                     text: fallbackText,
                   });
+                  receivedOutput = true;
+                  resetTimeout();
                   break;
                 }
               }
@@ -778,6 +870,8 @@ export async function POST(req: NextRequest) {
             }
             if (part.type === "text-delta" && part.text) {
               queuedFirstParts.push({ type: "text-delta", text: part.text });
+              receivedOutput = true;
+              resetTimeout();
               break;
             }
             if (part.type === "tool-call") {
@@ -786,6 +880,8 @@ export async function POST(req: NextRequest) {
                 toolCallId: part.toolCallId,
                 toolName: part.toolName,
               });
+              receivedOutput = true;
+              resetTimeout();
               break;
             }
             if (
@@ -793,7 +889,10 @@ export async function POST(req: NextRequest) {
               part.type === "reasoning"
             ) {
               const rChunk = part.text ?? part.delta ?? "";
-              if (rChunk) reasoningBuffer += rChunk;
+              if (rChunk) {
+                reasoningBuffer += rChunk;
+                receivedOutput = true;
+              }
             }
             if (
               (part.type === "finish" || part.type === "finish-step") &&
@@ -802,6 +901,7 @@ export async function POST(req: NextRequest) {
               finishReason = part.finishReason;
             }
             // Ignore start / start-step / text-start / reasoning-start while probing
+            resetTimeout();
           }
         } catch (err) {
           clearTimer();
@@ -809,7 +909,14 @@ export async function POST(req: NextRequest) {
           throw err;
         }
 
-        return { iterator, queuedFirstParts, resetTimeout, clearTimer, model };
+        return {
+          iterator,
+          queuedFirstParts,
+          resetTimeout,
+          clearTimer,
+          model,
+          controller,
+        };
       };
 
       let activeRun: Awaited<ReturnType<typeof attemptSlot>>;
@@ -817,7 +924,9 @@ export async function POST(req: NextRequest) {
         activeRun = await attemptSlot(true);
       } catch (err) {
         const msg = formatErrorMessage(err, body.apiKeys, body.toolKeys);
-        if (shouldRetryWithoutTools(msg)) {
+        const retryable =
+          shouldRetryWithoutTools(msg) && remainingMs() > 9000;
+        if (retryable) {
           try {
             activeRun = await attemptSlot(false);
           } catch (retryErr) {
@@ -830,6 +939,7 @@ export async function POST(req: NextRequest) {
           continue;
         }
       }
+      activeAbort = activeRun.controller;
 
       const modelUsed = `${slot.label} · ${slot.model}`;
       const usedFallback = i > 0;
@@ -911,6 +1021,7 @@ export async function POST(req: NextRequest) {
             output?: unknown;
             error?: unknown;
           }) => {
+            if (pauseRef.current) return;
             if (part.type === "tool-call" && part.toolName) {
               const id = part.toolCallId || `tc-${Date.now()}`;
               const labels = getFriendlyToolLabel(part.toolName);
@@ -1061,6 +1172,9 @@ export async function POST(req: NextRequest) {
                   messages: summaryMessages,
                   maxOutputTokens: 4096,
                   temperature: 0.5,
+                  abortSignal: AbortSignal.timeout(
+                    Math.min(20_000, Math.max(1000, remainingMs() - 1000))
+                  ),
                 });
                 let produced = "";
                 for await (const delta of summaryRun.textStream) {
@@ -1120,9 +1234,19 @@ export async function POST(req: NextRequest) {
             }
 
             let streamErr: unknown = null;
+            let roundTimedOut = false;
             try {
               while (true) {
+                if (remainingMs() <= 400) {
+                  roundTimedOut = true;
+                  activeRun.controller.abort(
+                    new Error("Round time budget reached")
+                  );
+                  break;
+                }
+                if (pauseRef.current) break;
                 const next = await activeRun.iterator.next();
+                if (pauseRef.current) break;
                 activeRun.resetTimeout();
                 if (next.done) break;
                 handleStreamPart(
@@ -1138,11 +1262,30 @@ export async function POST(req: NextRequest) {
               }
             } catch (err) {
               streamErr = err;
+              if (remainingMs() <= 2000) roundTimedOut = true;
+            }
+            activeRun.clearTimer();
+
+            // Approval needed: end this round cleanly. The user's Approve / Skip
+            // click starts a fresh round with the decision attached.
+            const pending = pauseRef.current;
+            if (pending) {
+              send({
+                type: "paused",
+                reason: "approval",
+                approvalId: pending.approvalId,
+                toolName: pending.toolName,
+                label: pending.label,
+                detail: pending.detail,
+                modelUsed,
+                slotNumber: slot.slotNumber,
+              });
+              return;
             }
 
             // Plan verification: if the server knows steps are still open, give ONE
             // bounded repair chance to finish them before accepting the answer.
-            if (hasOpenTasks()) {
+            if (hasOpenTasks() && !outOfTime()) {
               send({ type: "verification" });
               const openTitles = serverTasks
                 .filter((t) => t.status !== "done")
@@ -1168,7 +1311,9 @@ export async function POST(req: NextRequest) {
                   maxOutputTokens: 4096,
                   temperature: 0.4,
                   stopWhen: isStepCount(MAX_AGENT_STEPS),
-                  abortSignal: AbortSignal.timeout(STEP_TIMEOUT_MS),
+                  abortSignal: AbortSignal.timeout(
+                    Math.min(IDLE_STEP_TIMEOUT_MS, Math.max(1000, remainingMs()))
+                  ),
                 });
                 const repairText = (repairRun.text ?? "").trim();
                 // Fold any repair tool observations into the grounded set.
@@ -1230,16 +1375,18 @@ export async function POST(req: NextRequest) {
               if (streamErr && toolObservations.length === 0) {
                 throw streamErr;
               }
-              const fallbackSlots = activeSlots.slice(i);
-              try {
-                await synthesizeWithoutTools(fallbackSlots);
-              } catch (fallbackErr) {
-                throw streamErr ?? fallbackErr;
+              if (!outOfTime()) {
+                const fallbackSlots = activeSlots.slice(i);
+                try {
+                  await synthesizeWithoutTools(fallbackSlots);
+                } catch (fallbackErr) {
+                  throw streamErr ?? fallbackErr;
+                }
+                if (!fullText.trim() && streamErr) {
+                  throw streamErr;
+                }
               }
-              if (!fullText.trim() && streamErr) {
-                throw streamErr;
-              }
-            } else if (streamErr) {
+            } else if (streamErr && !roundTimedOut) {
               throw streamErr;
             }
 
@@ -1277,7 +1424,7 @@ export async function POST(req: NextRequest) {
             // Grounding pass: any URL in the answer must have been seen in tool
             // results, or must actually exist. Invented links are removed and
             // replaced with an honest "could not verify" note.
-            {
+            if (!outOfTime()) {
               const grounded = collectGroundedUrls(toolObservations);
               const seenUrls = new Set<string>();
               const candidates = new Set<string>();
@@ -1362,7 +1509,7 @@ export async function POST(req: NextRequest) {
             }
 
             // If the model answered in plain text/markdown, convert it once to OpenUI Lang.
-            if (!isOpenUISource(fullText)) {
+            if (!isOpenUISource(fullText) && !outOfTime()) {
               try {
                 const convertRun = await generateText({
                   model: activeRun.model,
@@ -1397,6 +1544,7 @@ export async function POST(req: NextRequest) {
             // Self-check pass: review the answer once and replace it only if clearly better.
             if (
               agentOptions.selfCheck &&
+              !outOfTime() &&
               fullText.trim().length >= SELF_CHECK_MIN_CHARS
             ) {
               send({ type: "checking" });
@@ -1434,6 +1582,21 @@ export async function POST(req: NextRequest) {
               } catch {
                 // Keep the original answer if the review fails.
               }
+            }
+
+            // Free-plan round limit: keep the partial answer and tell the user
+            // they can simply say "continue" for the next 50-second round.
+            if (roundTimedOut) {
+              const notice =
+                'This round reached the 50-second free-plan limit. Say "continue" and I will keep going.';
+              if (!fullText.trim()) {
+                throw new Error(notice);
+              }
+              fullText = isOpenUISource(fullText)
+                ? `${fullText}\nstatus = Text("${notice.replace(/"/g, "'")}", "muted")`
+                : `${fullText.trim()}\n\n_${notice}_`;
+              sentAnyText = true;
+              send({ type: "replace", text: fullText });
             }
 
             // Never leave the bubble empty if conversion failed.

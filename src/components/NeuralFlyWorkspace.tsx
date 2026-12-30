@@ -220,6 +220,18 @@ type DragonFx = {
   tool: number;
 };
 
+/** Keep uploads safe for Vercel's ~4.5 MB request limit (base64 adds ~33%). */
+const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
+
+type ApprovalResumeInfo = {
+  approvalId: string;
+  approved: boolean;
+  toolName?: string;
+  label?: string;
+  detail?: string;
+  decisions: Record<string, boolean>;
+};
+
 export function NeuralFlyWorkspace() {
   const [theme, setTheme] = useState<ThemeMode>("dark");
   const [mainTab, setMainTab] = useState<MainTab>("chat");
@@ -298,6 +310,12 @@ export function NeuralFlyWorkspace() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const pendingResumeRef = useRef<{
+    approvalId: string;
+    toolName: string;
+    label: string;
+    detail: string;
+  } | null>(null);
 
   const isDark = theme === "dark";
 
@@ -700,9 +718,13 @@ export function NeuralFlyWorkspace() {
     [activeThreadId, pushLog],
   );
 
-  const handleSend = async (overrideText?: string) => {
+  const handleSend = async (
+    overrideText?: string,
+    resume?: ApprovalResumeInfo,
+  ) => {
     const text = (overrideText ?? input).trim();
     if ((!text && pendingAttachments.length === 0) || sending) return;
+    pendingResumeRef.current = null;
 
     const userMsg: ChatMessage = {
       id: `u-${Date.now()}`,
@@ -795,6 +817,18 @@ export function NeuralFlyWorkspace() {
               settings.selfCheck !== false,
           },
           stream: true,
+          ...(resume
+            ? {
+                approvalDecisions: resume.decisions,
+                approvalResume: {
+                  approvalId: resume.approvalId,
+                  approved: resume.approved,
+                  toolName: resume.toolName,
+                  label: resume.label,
+                  detail: resume.detail,
+                },
+              }
+            : {}),
         }),
       });
 
@@ -875,6 +909,7 @@ export function NeuralFlyWorkspace() {
           approvalId?: string;
           detail?: string;
           approved?: boolean;
+          reason?: string;
         };
         try {
           ev = JSON.parse(line);
@@ -1089,6 +1124,35 @@ export function NeuralFlyWorkspace() {
           setPendingApprovals((prev) =>
             prev.filter((a) => a.approvalId !== ev.approvalId),
           );
+        } else if (ev.type === "paused") {
+          if (ev.approvalId) {
+            const pending = {
+              approvalId: ev.approvalId as string,
+              toolName: ev.toolName || "action",
+              label: ev.label || "Needs your approval",
+              detail: ev.detail || "",
+            };
+            pendingResumeRef.current = pending;
+            setPendingApprovals((prev) => [
+              ...prev.filter((a) => a.approvalId !== pending.approvalId),
+              pending,
+            ]);
+          }
+          setAgentMode("IDLE");
+          setDragonThought("WAITING FOR APPROVAL");
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId
+                ? {
+                    ...m,
+                    streaming: false,
+                    content:
+                      m.content ||
+                      "I need your permission before I continue.",
+                  }
+                : m,
+            ),
+          );
         } else if (ev.type === "checking") {
           setAgentMode("THINKING");
           setDragonThought("CHECKING ANSWER");
@@ -1256,24 +1320,27 @@ export function NeuralFlyWorkspace() {
     abortRef.current?.abort();
   }, []);
 
-  const respondApproval = useCallback(
-    async (approvalId: string, approved: boolean) => {
-      setPendingApprovals((prev) =>
-        prev.filter((a) => a.approvalId !== approvalId),
-      );
-      pushLog(approved ? "Approved action" : "Skipped action", "info");
-      try {
-        await fetch("/api/chat/approval", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ approvalId, approved }),
-        });
-      } catch {
-        pushLog("Could not send your choice", "fallback");
-      }
-    },
-    [pushLog],
-  );
+  const respondApproval = (approvalId: string, approved: boolean) => {
+    const pending = pendingResumeRef.current;
+    pendingResumeRef.current = null;
+    setPendingApprovals((prev) =>
+      prev.filter((a) => a.approvalId !== approvalId),
+    );
+    pushLog(approved ? "Approved action" : "Skipped action", "info");
+    void handleSend(
+      approved
+        ? "Approved — please continue."
+        : "Skipped — please continue without that action.",
+      {
+        approvalId,
+        approved,
+        toolName: pending?.toolName,
+        label: pending?.label,
+        detail: pending?.detail,
+        decisions: { [approvalId]: approved },
+      },
+    );
+  };
 
   const handleAddMemory = useCallback(
     (text: string) => {
@@ -1310,9 +1377,9 @@ export function NeuralFlyWorkspace() {
       setAttachError("You can attach up to 4 files at a time.");
       return;
     }
-    if (file.size > 8 * 1024 * 1024) {
+    if (file.size > MAX_UPLOAD_BYTES) {
       setAttachError(
-        `${file.name} is too large. Please use a file under 8 MB.`,
+        `${file.name} is too large. Please use a file under 3 MB.`,
       );
       return;
     }

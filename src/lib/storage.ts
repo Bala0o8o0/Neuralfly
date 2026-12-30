@@ -23,6 +23,16 @@ export const STORAGE_KEYS = {
   artifacts: "neuralfly_artifacts_v1",
 } as const;
 
+/** Free-plan friendly: up to 3 model providers (1 primary + 2 backups). */
+export const MAX_API_KEY_SLOTS = 3;
+
+function clampApiKeys(slots: ApiKeySlot[]): ApiKeySlot[] {
+  return slots.slice(0, MAX_API_KEY_SLOTS).map((slot, index) => ({
+    ...slot,
+    slotNumber: index + 1,
+  }));
+}
+
 export const DEFAULT_API_KEYS: ApiKeySlot[] = [
   {
     id: "slot-1",
@@ -49,26 +59,6 @@ export const DEFAULT_API_KEYS: ApiKeySlot[] = [
     label: "NVIDIA NIM",
     model: "meta/llama-3.3-70b-instruct",
     apiKey: "",
-    enabled: true,
-  },
-  {
-    id: "slot-4",
-    slotNumber: 4,
-    provider: "cloudflare",
-    label: "Cloudflare Workers AI",
-    model: "@cf/meta/llama-3.1-8b-instruct",
-    apiKey: "",
-    accountId: "",
-    enabled: true,
-  },
-  {
-    id: "slot-5",
-    slotNumber: 5,
-    provider: "custom",
-    label: "Custom (OpenAI-compatible)",
-    model: "",
-    apiKey: "",
-    baseUrl: "",
     enabled: true,
   },
 ];
@@ -139,7 +129,12 @@ export function loadApiKeys(): ApiKeySlot[] {
   if (typeof window === "undefined") return DEFAULT_API_KEYS;
   try {
     const v2 = window.localStorage.getItem(STORAGE_KEYS.apiKeys);
-    if (v2) return JSON.parse(v2) as ApiKeySlot[];
+    if (v2) {
+      const parsed = JSON.parse(v2) as ApiKeySlot[];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return clampApiKeys(parsed);
+      }
+    }
     const v1 = window.localStorage.getItem("neuralfly_api_keys_v1");
     if (v1) {
       const oldSlots = JSON.parse(v1) as ApiKeySlot[];
