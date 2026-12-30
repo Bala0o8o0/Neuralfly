@@ -50,6 +50,10 @@ next-env.d.ts
 /.zed
 /skills-lock.json
 
+# local project docs (private)
+/AGENTS.md
+/DESIGN.md
+
 # local scratch files
 /3d model.html
 

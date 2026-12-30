@@ -231,8 +231,6 @@ Bring a key for any provider you like — use one, or add backups:
 | AI | Vercel AI SDK with multiple providers |
 | Storage | Browser `localStorage` (local-first v1) |
 
-Full design rules live in [`DESIGN.md`](./DESIGN.md) and [`AGENTS.md`](./AGENTS.md)
-
 ---
 
 ## 🚀 Getting Started
@@ -283,8 +281,6 @@ NeuralFly/
 │   ├── app/                Pages + API routes (/api/chat, ...)
 │   ├── components/         Dragonfly 3D, chat, builder screens
 │   └── lib/                Brain: providers, tools, memory, storage
-├── DESIGN.md               Colors, layout and 3D rules
-├── AGENTS.md               Project rules for AI helpers
 └── package.json            Scripts and dependencies
 ```
 
