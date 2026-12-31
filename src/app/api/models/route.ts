@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { rateLimitResponse } from "@/lib/rate-limit";
 import { resolveCustomBaseUrl } from "@/lib/security/ssrf";
 
 const ModelsRequestSchema = z.object({
@@ -42,6 +43,10 @@ function extractModelIds(payload: unknown): string[] {
 
 /** List the models that a custom OpenAI-compatible provider offers. */
 export async function POST(req: NextRequest) {
+  // 🚦 Phase 2: probe limiter (this route calls out to providers).
+  const limited = await rateLimitResponse(req, "probe");
+  if (limited) return limited;
+
   let apiKey = "";
   try {
     const parsed = ModelsRequestSchema.safeParse(await req.json());

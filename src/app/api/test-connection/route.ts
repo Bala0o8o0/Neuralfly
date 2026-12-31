@@ -2,6 +2,7 @@ import { generateText } from "ai";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { buildLanguageModel, isSlotConfigured } from "@/lib/ai/providers-server";
+import { rateLimitResponse } from "@/lib/rate-limit";
 import type { ApiKeySlot } from "@/types/neuralfly";
 
 const ApiKeySlotSchema = z.object({
@@ -39,6 +40,10 @@ function sanitize(message: string, key: string): string {
 
 /** Quick "is this key working?" check for one Backup Models slot. */
 export async function POST(req: NextRequest) {
+  // 🚦 Phase 2: probe limiter (each test spends a tiny AI call).
+  const limited = await rateLimitResponse(req, "probe");
+  if (limited) return limited;
+
   let slot: ApiKeySlot | null = null;
   try {
     const parsed = TestRequestSchema.safeParse(await req.json());

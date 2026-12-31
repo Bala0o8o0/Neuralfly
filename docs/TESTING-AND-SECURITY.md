@@ -1,13 +1,17 @@
 # 🧪🔒 NeuralFly — Testing & Security (Beginner Guide)
 
 > 👋 New to this? Start here. Simple words, step by step.
-> ✅ **Status: Phase 1 DONE (2026-12-31).** All files below exist with
-> beginner comments. Verified results: ⚡ Vitest 17/17 passed ·
-> 🎭 Playwright 1/1 passed · 🐍 Semgrep 0 findings · 🕵️ Gitleaks
-> no leaks · 🏗️ `npm run build` passes (Vercel-ready).
+> ✅ **Status: Phase 1 + Phase 2 DONE (2026-12-31).** Verified:
+> ⚡ Vitest 23/23 passed · 🎭 Playwright 3/3 passed · 🐍 Semgrep
+> 0 findings · 🕵️ Gitleaks no leaks · 🏗️ `npm run build` passes
+> (sign-in/sign-up routes + Proxy registered).
 > 🤖 Promptfoo config is ready — run it yourself when you want
-> (it uses your OpenRouter key + tokens). Phase 2 (Clerk/Upstash)
-> comes before any public link.
+> (it uses your OpenRouter key + tokens).
+> ⚠️ **One-time setup still needed BY YOU:** create a Clerk app +
+> an Upstash Redis DB, paste keys into `.env.local` AND into Vercel
+> env vars, then redeploy. Until keys exist the NEW code cannot run
+> auth — the currently-live Phase 1 deploy stays untouched. See
+> "Phase 2 setup" at the bottom of this doc.
 
 ---
 
@@ -192,7 +196,32 @@ Plus short comments above tricky lines. No long walls of text. ✅
 
 ---
 
+## 🚪 Phase 2 setup — one-time steps only YOU can do (5–10 min)
+
+The code is done. These steps need YOUR accounts (never share keys
+in chat or commit them):
+
+1. 🚪 **Clerk:** https://dashboard.clerk.com → create app →
+   **API Keys** → copy publishable + secret keys.
+2. 🗄️ **Upstash:** https://console.upstash.com → create a Redis DB
+   (free tier) → **REST API** tab → copy REST URL + token.
+3. 💻 **Local:** copy `.env.local.example` → `.env.local`, paste keys.
+   Run `npm run dev` → you should land on `/sign-in`, sign in works.
+4. 🌍 **Vercel:** project → **Settings → Environment Variables** →
+   add the same 4 names/values → **redeploy**.
+   ⚠️ Do NOT redeploy before step 4 — the live site needs the keys.
+5. 📊 **Usage:** Clerk dashboard shows your users; BYOK keys still
+   live in each user's browser (nothing changes for them).
+
+What Phase 2 added in code: `src/proxy.ts` door lock (pages →
+sign-in redirect, APIs → 401), `/sign-in` + `/sign-up` pages,
+account avatar in the navbar, 🚦 `src/lib/rate-limit.ts` on
+chat/upload/probe/market APIs, 🪪 safety headers in
+`next.config.ts` (CSP deferred — needs nonce setup with Clerk).
+
+---
+
 ## 🎯 One-line summary
 
-👉 **Phase 1 files locally → deploy to Vercel for yourself → Clerk +
-Upstash before going public.** Every file gets beginner comments. 💬
+👉 **Phase 1 + 2 code done & tested → add Clerk/Upstash keys →
+redeploy → safe to share publicly.** Every file gets beginner comments. 💬

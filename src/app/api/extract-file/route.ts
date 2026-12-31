@@ -7,6 +7,7 @@ import {
   MAX_FILE_TEXT_CHARS,
   MAX_IMAGE_BYTES,
 } from "@/lib/ai/files";
+import { rateLimitResponse } from "@/lib/rate-limit";
 import type { AttachmentPart } from "@/types/neuralfly";
 
 /** Upload route only needs a few seconds on the free plan. */
@@ -25,6 +26,10 @@ const IMAGE_LIMIT = MAX_IMAGE_BYTES;
 
 /** Extract text from a user-attached PDF/Word/text file, or return an image data URL for vision models. */
 export async function POST(req: NextRequest) {
+  // 🚦 Phase 2: upload limiter (429 if too many uploads per minute).
+  const limited = await rateLimitResponse(req, "upload");
+  if (limited) return limited;
+
   try {
     const parsed = ExtractRequestSchema.safeParse(await req.json());
     if (!parsed.success) {

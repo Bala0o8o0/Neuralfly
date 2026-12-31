@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { UserButton } from "@clerk/nextjs";
 import {
   Activity,
   Bot,
@@ -1714,6 +1715,12 @@ export function NeuralFlyWorkspace() {
               <VolumeX className="h-3.5 w-3.5" />
             )}
           </button>
+
+          {/* Account avatar (Phase 2 Clerk): profile + sign-out menu.
+              Sits left of Settings so the theme toggle stays rightmost. */}
+          <div className="flex h-8 items-center">
+            <UserButton />
+          </div>
 
           <button
             type="button"

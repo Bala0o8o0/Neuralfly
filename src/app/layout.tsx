@@ -1,3 +1,4 @@
+import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { Chakra_Petch, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
@@ -38,7 +39,15 @@ export default function RootLayout({
       className={`${spaceGrotesk.variable} ${chakraPetch.variable} ${jetbrainsMono.variable} h-full`}
     >
       <body className="h-full w-full bg-black font-sans text-zinc-100 antialiased">
-        {children}
+        {/* Clerk login provider (Phase 2): makes sign-in state available
+            everywhere. Keys come from env vars — see .env.local.example. */}
+        <ClerkProvider
+          signInUrl="/sign-in"
+          signUpUrl="/sign-up"
+          appearance={{ variables: { colorPrimary: "#eab308" } }}
+        >
+          {children}
+        </ClerkProvider>
       </body>
     </html>
   );

@@ -1,22 +1,43 @@
 /**
- * WHAT:   Browser smoke tests — "does the app open and show the workspace?"
- * WHY:    Catches broken pages before real users find them.
+ * WHAT:   Browser tests for the Phase 2 sign-in door.
+ * WHY:    Visitors must be sent to /sign-in before touching the workspace.
  * RUN:    npm run test:e2e
- * TOKENS: 0 AI tokens. These tests never send a chat message.
+ *         Needs Clerk env keys set (see .env.local.example). For THESE tests,
+ *         dummy-format keys work: we check the server redirect + our own
+ *         headings, never a real login.
+ * TOKENS: 0 AI tokens. No chat message is ever sent.
+ *
+ * Beginner note: test 1 checks the redirect at the SERVER level
+ * (maxRedirects: 0 = "show me the redirect, don't follow it"). We do it
+ * this way because with dummy keys the Clerk browser widget tries a
+ * "handshake" jump to its demo server — real keys don't do that, and the
+ * server-level check proves the door lock itself, which is the point.
  */
 import { expect, test } from "@playwright/test";
 
-test("app loads: logo splash, then the NEURALFLY workspace", async ({ page }) => {
-  await page.goto("/");
+test("server sends signed-out visitors to sign-in", async ({ page }) => {
+  // Ask the server for "/" but do NOT follow its answer.
+  const response = await page.request.get("/", { maxRedirects: 0 });
 
-  // 1) The black loading splash with only the logo shows first.
-  await expect(page.getByAltText("NeuralFly").first()).toBeVisible();
+  // The door lock (src/proxy.ts) replies "307 Temporary Redirect"...
+  expect(response.status()).toBe(307);
 
-  // 2) After ~1.2s the real workspace appears underneath/behind it.
-  await expect(page.getByText("NEURALFLY").first()).toBeVisible({
+  // ...pointing at our sign-in page.
+  expect(response.headers()["location"]).toContain("/sign-in");
+});
+
+test("sign-in page shows the NeuralFly heading", async ({ page }) => {
+  await page.goto("/sign-in");
+
+  await expect(page.getByText("Welcome to NeuralFly")).toBeVisible({
     timeout: 15_000,
   });
+});
 
-  // 3) The top navigation pill (Chat / Backup Models / Agent Builder) is there.
-  await expect(page.getByText("Chat", { exact: true }).first()).toBeVisible();
+test("sign-up page is reachable for new users", async ({ page }) => {
+  await page.goto("/sign-up");
+
+  await expect(page.getByText("Create your NeuralFly account")).toBeVisible({
+    timeout: 15_000,
+  });
 });

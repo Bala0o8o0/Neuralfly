@@ -3,6 +3,9 @@
  * WHY:    Proves the real app page loads and shows the workspace.
  * RUN:    npm run test:e2e        (first time only: npx playwright install chromium)
  * TOKENS: 0 AI tokens. End-to-end tests must never call a real AI model.
+ * NOTE:   Phase 2 — the dev server needs Clerk env keys (real ones, or
+ *         dummy-format test keys — see .env.local.example) because the
+ *         app now redirects signed-out visitors to /sign-in.
  *
  * Beginner note: Playwright opens a real Chrome/Chromium window,
  * loads your app, and checks what a user would see.

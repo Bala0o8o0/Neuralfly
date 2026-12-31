@@ -2,6 +2,7 @@ import { generateText, isStepCount, streamText, type ModelMessage } from "ai";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { buildLanguageModel, isSlotConfigured } from "@/lib/ai/providers-server";
+import { rateLimitResponse } from "@/lib/rate-limit";
 import { buildAgentTools, getFriendlyToolLabel } from "@/lib/ai/tools";
 import { selectRelevantMemories } from "@/lib/ai/memory";
 import { verifyPublicUrl } from "@/lib/ai/research";
@@ -527,6 +528,10 @@ function compactToolObservation(toolName: string, output: unknown): string {
 }
 
 export async function POST(req: NextRequest) {
+  // 🚦 Phase 2: stop spam before any AI work happens (429 if too fast).
+  const limited = await rateLimitResponse(req, "chat");
+  if (limited) return limited;
+
   try {
     const rawJson = await req.json();
     const parsed = ChatRequestSchema.safeParse(rawJson);
