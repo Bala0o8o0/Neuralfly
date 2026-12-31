@@ -27,9 +27,18 @@ export function PanelFrame() {
 
         {/* Thick corner brackets */}
         <path className="nf-f-accent nf-f-thick" d="M 2 74 V 24 L 26 2 H 92" />
-        <path className="nf-f-accent nf-f-thick" d="M 908 2 H 974 L 998 24 V 74" />
-        <path className="nf-f-accent nf-f-thick" d="M 998 626 V 676 L 974 698 H 908" />
-        <path className="nf-f-accent nf-f-thick" d="M 92 698 H 26 L 2 676 V 626" />
+        <path
+          className="nf-f-accent nf-f-thick"
+          d="M 908 2 H 974 L 998 24 V 74"
+        />
+        <path
+          className="nf-f-accent nf-f-thick"
+          d="M 998 626 V 676 L 974 698 H 908"
+        />
+        <path
+          className="nf-f-accent nf-f-thick"
+          d="M 92 698 H 26 L 2 676 V 626"
+        />
       </svg>
 
       {/* Top band: gold bar on the edge */}

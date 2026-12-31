@@ -31,7 +31,6 @@ const MAX_PROVIDERS = 3;
 const LONG_THREAD_LIMIT = 16;
 const RECENT_MESSAGES_KEPT = 8;
 const SELF_CHECK_MIN_CHARS = 80;
-const MAX_REPAIR_ROUNDS = 1;
 
 type ServerTask = { title: string; status: "pending" | "in_progress" | "done" };
 
