@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -37,12 +37,14 @@ import {
   Mail,
   MapPin,
   Maximize2,
+  Search,
   Mic,
   Minimize2,
   Newspaper,
   Pencil,
   PenTool,
   Plus,
+  RefreshCw,
   RotateCcw,
   Settings2,
   ShieldCheck,
@@ -73,6 +75,7 @@ import type {
   ToolPermission,
 } from "@/types/neuralfly";
 import { ProviderLogo } from "@/components/ProviderLogo";
+import { ThemedSelect } from "@/components/ThemedSelect";
 import { getProviderMeta, PROVIDERS } from "@/lib/providers";
 
 const TOOL_OPTION_GROUPS: {
@@ -263,11 +266,77 @@ export function SlotConfigModal({
     "idle"
   );
   const [testMessage, setTestMessage] = useState("");
+  const [models, setModels] = useState<string[]>([]);
+  const [modelsLoading, setModelsLoading] = useState(false);
+  const [modelsNote, setModelsNote] = useState("");
 
   useEffect(() => {
     setTestState("idle");
     setTestMessage("");
   }, [slot?.id]);
+
+  const customBaseUrl =
+    slot?.provider === "custom" ? (slot.baseUrl ?? "").trim() : "";
+  const customApiKey =
+    slot?.provider === "custom" ? slot.apiKey.trim() : "";
+
+  useEffect(() => {
+    if (slot?.provider !== "custom") {
+      setModels([]);
+      setModelsNote("");
+      setModelsLoading(false);
+    }
+  }, [slot?.provider, slot?.id]);
+
+  const loadModels = useCallback(async () => {
+    if (!customBaseUrl) {
+      setModels([]);
+      setModelsNote("");
+      return;
+    }
+    setModelsLoading(true);
+    setModelsNote("");
+    try {
+      const res = await fetch("/api/models", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ baseUrl: customBaseUrl, apiKey: customApiKey }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        models?: unknown;
+        message?: string;
+      } | null;
+      const list = Array.isArray(data?.models)
+        ? data!.models.filter((m): m is string => typeof m === "string")
+        : [];
+      if (data?.ok && list.length > 0) {
+        setModels(list);
+        setModelsNote(`${list.length} models found. Pick one below.`);
+      } else {
+        setModels([]);
+        setModelsNote(
+          data?.message ?? "No models listed. Type the model ID instead."
+        );
+      }
+    } catch {
+      setModels([]);
+      setModelsNote("Could not load models. Type the model ID instead.");
+    } finally {
+      setModelsLoading(false);
+    }
+  }, [customBaseUrl, customApiKey]);
+
+  // Load the provider's model list after the base URL or key stops changing.
+  useEffect(() => {
+    if (!customBaseUrl) {
+      setModels([]);
+      setModelsNote("");
+      return;
+    }
+    const timer = setTimeout(() => void loadModels(), 600);
+    return () => clearTimeout(timer);
+  }, [customBaseUrl, customApiKey, loadModels]);
 
   const handleTestConnection = async () => {
     if (!slot || testState === "testing") return;
@@ -465,9 +534,9 @@ export function SlotConfigModal({
               </button>
 
               {/* Symmetrical 3-Column HUD Layout: Left Wing | Center Hex Core | Right Wing */}
-              <div className="nf-scroll relative z-20 grid flex-1 items-center gap-6 overflow-y-auto pr-1 md:grid-cols-[1fr_136px_1fr] md:gap-5">
+              <div className="nf-scroll relative z-20 grid flex-1 items-center gap-6 overflow-y-auto pr-1 md:grid-cols-[minmax(0,1fr)_136px_minmax(0,1fr)] md:gap-5">
                 {/* CENTER HEX CORE + DONE BUTTON (first on mobile, middle on desktop) */}
-                <div className="order-1 flex flex-col items-center justify-center gap-4 md:order-2">
+                <div className="order-1 flex min-w-0 flex-col items-center justify-center gap-4 md:order-2">
                   <div className="relative flex h-[132px] w-[124px] items-center justify-center">
                     <svg
                       aria-hidden="true"
@@ -518,83 +587,103 @@ export function SlotConfigModal({
                 </div>
 
                 {/* LEFT WING: Provider & Model */}
-                <div className="order-2 flex flex-col gap-3.5 md:order-1">
-                  <label className="flex flex-col gap-1.5">
-                    <span className="text-[11px] font-medium text-[var(--nf-text-muted)]">
-                      Provider
-                    </span>
-                    <select
-                      value={slot.provider}
-                      onChange={(e) =>
-                        handleProviderChange(e.target.value as ProviderId)
-                      }
-                      aria-label="Provider"
-                      className="nf-field h-9 px-2.5 font-display text-[13px] font-medium"
-                    >
-                      {PROVIDERS.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                <div className="order-2 flex min-w-0 flex-col gap-3.5 md:order-1">
+                  <ThemedSelect
+                    value={slot.provider}
+                    options={PROVIDERS.map((p) => ({
+                      value: p.id,
+                      label: p.label,
+                    }))}
+                    onChange={(v) => handleProviderChange(v as ProviderId)}
+                    ariaLabel="Provider"
+                    placeholder="Provider"
+                    className="h-9 px-2.5 font-display text-[13px] font-medium"
+                  />
 
                   {(meta.needsBaseUrl || meta.needsAccountId) && (
                     <div className="grid gap-3">
                       {meta.needsBaseUrl && (
-                        <label className="flex flex-col gap-1.5">
-                          <span className="text-[11px] font-medium text-[var(--nf-text-muted)]">
-                            Base URL
-                          </span>
-                          <input
-                            type="text"
-                            value={slot.baseUrl ?? ""}
-                            onChange={(e) =>
-                              onUpdate({ baseUrl: e.target.value })
-                            }
-                            placeholder="https://api.example.com/v1"
-                            aria-label="Base URL"
-                            className="nf-field px-3 py-2 font-mono"
-                          />
-                        </label>
+                        <input
+                          type="text"
+                          value={slot.baseUrl ?? ""}
+                          onChange={(e) => onUpdate({ baseUrl: e.target.value })}
+                          placeholder="Base URL (https://api.example.com/v1)"
+                          aria-label="Base URL"
+                          className="nf-field px-3 py-2 font-mono"
+                        />
                       )}
                       {meta.needsAccountId && (
-                        <label className="flex flex-col gap-1.5">
-                          <span className="text-[11px] font-medium text-[var(--nf-text-muted)]">
-                            Account ID
-                          </span>
-                          <input
-                            type="text"
-                            value={slot.accountId ?? ""}
-                            onChange={(e) =>
-                              onUpdate({ accountId: e.target.value })
-                            }
-                            placeholder="Cloudflare Account ID"
-                            aria-label="Account ID"
-                            className="nf-field px-3 py-2 font-mono"
-                          />
-                        </label>
+                        <input
+                          type="text"
+                          value={slot.accountId ?? ""}
+                          onChange={(e) =>
+                            onUpdate({ accountId: e.target.value })
+                          }
+                          placeholder="Account ID (Cloudflare)"
+                          aria-label="Account ID"
+                          className="nf-field px-3 py-2 font-mono"
+                        />
                       )}
                     </div>
                   )}
 
                   <label className="flex flex-col gap-1.5">
-                    <span className="text-[11px] font-medium text-[var(--nf-text-muted)]">
-                      Model
-                    </span>
                     <input
                       type="text"
                       value={slot.model}
                       onChange={(e) => onUpdate({ model: e.target.value })}
-                      placeholder="Model ID"
+                      placeholder="Model"
                       aria-label="Model"
                       className="nf-field px-3 py-2 font-mono"
                     />
                   </label>
+
+                  {slot.provider === "custom" && customBaseUrl && (
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-[var(--nf-text-muted)]">
+                          Models from provider
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void loadModels()}
+                          disabled={modelsLoading}
+                          aria-label="Refresh model list"
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--nf-text-muted)] transition-colors hover:text-[var(--nf-gold)] disabled:opacity-60"
+                        >
+                          <RefreshCw
+                            className={`h-3 w-3 ${
+                              modelsLoading ? "animate-spin" : ""
+                            }`}
+                          />
+                          {modelsLoading ? "Loading…" : "Refresh"}
+                        </button>
+                      </div>
+                      {models.length > 0 ? (
+                        <ThemedSelect
+                          value={slot.model}
+                          options={models.map((m) => ({
+                            value: m,
+                            label: m,
+                          }))}
+                          onChange={(m) => onUpdate({ model: m })}
+                          ariaLabel="Model from provider"
+                          placeholder="Pick a model"
+                          className="px-3 py-2 font-mono"
+                        />
+                      ) : (
+                        <p className="text-[11px] leading-relaxed text-[var(--nf-text-dim)]">
+                          {modelsLoading
+                            ? "Loading models…"
+                            : modelsNote || "Type the model ID above."}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* RIGHT WING: API Key, Enabled & Actions */}
-                <div className="order-3 flex flex-col gap-3.5">
+                <div className="order-3 flex min-w-0 flex-col gap-3.5">
                   <label className="flex flex-col gap-1.5">
                     <span className="text-[11px] font-medium text-[var(--nf-text-muted)]">
                       API Key
@@ -792,7 +881,7 @@ interface AgentBuilderViewProps {
     memory: boolean;
     planTasks: boolean;
     selfCheck: boolean;
-  }) => void;
+  }) => string | void;
   onDeleteAssistant: (id: string) => void;
   onBackToChat: () => void;
   expanded?: boolean;
@@ -882,7 +971,9 @@ export function AgentBuilderView({
   const [selfCheckOn, setSelfCheckOn] = useState(
     initialActive?.selfCheck !== false
   );
+  const [tab, setTab] = useState<"details" | "tools">("details");
   const [powerGroup, setPowerGroup] = useState<string>("All");
+  const [toolSearch, setToolSearch] = useState("");
   const [templateTag, setTemplateTag] = useState<string | null>(null);
   const [savedFlash, setSavedFlash] = useState(false);
 
@@ -941,9 +1032,13 @@ export function AgentBuilderView({
 
   if (prevActiveId !== activeAssistantId) {
     setPrevActiveId(activeAssistantId);
-    const found = assistants.find((a) => a.id === activeAssistantId);
-    if (found) {
-      loadAssistant(found);
+    // Only sync the editor when the active agent changed outside this editor
+    // (for example after "Use in chat"). Never overwrite unsaved edits.
+    if (activeAssistantId !== editingId) {
+      const found = assistants.find((a) => a.id === activeAssistantId);
+      if (found) {
+        loadAssistant(found);
+      }
     }
   }
 
@@ -960,6 +1055,7 @@ export function AgentBuilderView({
   const enterCreateMode = () => {
     setEditingId(null);
     setTemplateTag(null);
+    setTab("details");
     setName("");
     setRole("");
     setInstructions("");
@@ -981,6 +1077,7 @@ export function AgentBuilderView({
   const applyTemplate = (template: (typeof AGENT_TEMPLATES)[number]) => {
     setEditingId(null);
     setTemplateTag(template.label);
+    setTab("details");
     setName(template.name);
     setRole(template.role);
     setInstructions(template.instructions);
@@ -1007,7 +1104,7 @@ export function AgentBuilderView({
 
   const handleSubmit = () => {
     if (!name.trim()) return;
-    onSaveAssistant({
+    const savedId = onSaveAssistant({
       id: editingId ?? undefined,
       name: name.trim(),
       role: role.trim() || "Custom helper",
@@ -1018,6 +1115,9 @@ export function AgentBuilderView({
       planTasks: planTasksOn,
       selfCheck: selfCheckOn,
     });
+    if (savedId) {
+      setEditingId(savedId);
+    }
     baselineRef.current = draftSnapshot(currentDraft);
     setTemplateTag(null);
     setSavedFlash(true);
@@ -1047,24 +1147,20 @@ export function AgentBuilderView({
     onBackToChat();
   };
 
-  const focusedIdx = editingId
-    ? assistants.findIndex((a) => a.id === editingId)
-    : -1;
   const isEditingActive = editingId !== null && editingId === activeAssistantId;
 
   const smartCount =
     (memoryOn ? 1 : 0) + (planTasksOn ? 1 : 0) + (selfCheckOn ? 1 : 0);
-  const powerRatio = TOOL_OPTIONS.length
-    ? tools.length / TOOL_OPTIONS.length
-    : 0;
-  const dialRadius = 52;
-  const dialCircumference = 2 * Math.PI * dialRadius;
-  const dialDashOffset = dialCircumference * (1 - powerRatio);
 
-  const visibleGroups =
-    powerGroup === "All"
-      ? TOOL_OPTION_GROUPS
-      : TOOL_OPTION_GROUPS.filter((g) => g.title === powerGroup);
+  const query = toolSearch.trim().toLowerCase();
+  const visibleGroups = TOOL_OPTION_GROUPS.map((group) => ({
+    title: group.title,
+    options: query
+      ? group.options.filter((o) => o.label.toLowerCase().includes(query))
+      : powerGroup === "All" || powerGroup === group.title
+        ? group.options
+        : [],
+  })).filter((group) => group.options.length > 0);
 
   const cardClass = isDark
     ? "border-white/[0.08] bg-white/[0.02]"
@@ -1072,22 +1168,23 @@ export function AgentBuilderView({
   const softCardClass = isDark
     ? "border-white/[0.06] bg-black/30"
     : "border-slate-200 bg-slate-50/80";
+  const dividerClass = isDark ? "border-white/[0.07]" : "border-slate-200";
   const mutedText = isDark ? "text-zinc-400" : "text-slate-500";
   const headingText = isDark ? "text-zinc-100" : "text-slate-900";
   const helperText = isDark ? "text-zinc-500" : "text-slate-500";
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
       {/* Top Header */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
           <h2
-            className={`font-display text-[17px] font-semibold sm:text-lg ${headingText}`}
+            className={`font-display text-[15px] font-semibold leading-tight ${headingText}`}
           >
             Agent Builder
           </h2>
-          <p className={`mt-0.5 text-[12.5px] ${mutedText}`}>
-            Pick an assistant below, or create a new one.
+          <p className={`truncate text-[11.5px] leading-tight ${mutedText}`}>
+            Pick an agent to edit. “Use in chat” sets your chat agent.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -1098,7 +1195,7 @@ export function AgentBuilderView({
               aria-label={expanded ? "Exit full screen" : "Expand to full screen"}
               aria-pressed={expanded}
               title={expanded ? "Exit full screen" : "Expand to full screen"}
-              className={`nf-chamfer hidden h-[30px] w-[30px] items-center justify-center border transition lg:inline-flex ${
+              className={`nf-chamfer hidden h-[28px] w-[28px] items-center justify-center border transition lg:inline-flex ${
                 isDark
                   ? "border-white/10 bg-white/[0.04] text-zinc-200 hover:border-amber-400/45 hover:text-amber-300"
                   : "border-slate-300 bg-white text-slate-700 hover:border-amber-500"
@@ -1114,7 +1211,7 @@ export function AgentBuilderView({
           <button
             type="button"
             onClick={handleBackToChat}
-            className={`nf-chamfer inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium transition ${
+            className={`nf-chamfer inline-flex items-center gap-1.5 border px-2.5 py-1 text-[11.5px] font-medium transition ${
               isDark
                 ? "border-white/10 bg-white/[0.04] text-zinc-200 hover:border-amber-400/45 hover:text-amber-300"
                 : "border-slate-300 bg-white text-slate-700 hover:border-amber-500"
@@ -1126,680 +1223,727 @@ export function AgentBuilderView({
         </div>
       </div>
 
-      {/* Assistant Roster Rail */}
-      <div className="relative py-1">
-        <div className="nf-scroll relative z-10 flex items-start gap-3 overflow-x-auto px-1 pb-1.5 pt-0.5 sm:gap-4">
-          {assistants.map((a) => {
-            const isActiveInChat = a.id === activeAssistantId;
-            const isFocused = a.id === editingId;
+      {/* Two-pane cockpit: agent rail + editor */}
+      <div className="grid min-h-0 flex-1 gap-2 lg:grid-cols-[236px_minmax(0,1fr)]">
+        {/* Agent Rail */}
+        <aside
+          aria-label="Your agents"
+          className={`flex min-h-0 flex-col rounded-2xl border p-2 ${cardClass}`}
+        >
+          <div className="mb-1.5 flex items-center justify-between px-1">
+            <span className="nf-kicker text-[10px] text-[var(--nf-text-dim)]">
+              Your agents
+            </span>
+            <span className="nf-tabular font-mono text-[10px] text-[var(--nf-text-dim)]">
+              {assistants.length}
+            </span>
+          </div>
+          <div className="nf-scroll flex min-h-0 flex-1 flex-row gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:pb-0 lg:pr-1">
+            {assistants.map((a) => {
+              const isActiveInChat = a.id === activeAssistantId;
+              const isFocused = a.id === editingId;
 
-            return (
-              <button
-                key={a.id}
-                type="button"
-                onClick={() => {
-                  if (a.id === editingId) return;
-                  if (!confirmDiscard()) return;
-                  setPrevActiveId(a.id);
-                  loadAssistant(a);
-                  if (!isActiveInChat) {
-                    onSelectAssistant(a.id);
-                  }
-                }}
-                aria-pressed={isFocused}
-                aria-label={`${a.name}${isActiveInChat ? ", active in chat" : ""}. Click to select and edit.`}
-                title={`${a.name} · ${a.role}`}
-                className="group relative flex w-[74px] shrink-0 flex-col items-center gap-1.5"
-              >
-                <span className="relative flex h-12 w-12 items-center justify-center">
-                  {isFocused && (
-                    <span
-                      aria-hidden="true"
-                      className={`pointer-events-none absolute -inset-1 rounded-full border ${
-                        isDark
-                          ? "border-amber-400/70"
-                          : "border-amber-600/70"
-                      }`}
-                    />
-                  )}
+              return (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => {
+                    if (a.id === editingId) return;
+                    if (!confirmDiscard()) return;
+                    loadAssistant(a);
+                  }}
+                  aria-pressed={isFocused}
+                  aria-label={`Edit ${a.name}${
+                    isActiveInChat ? ", active in chat" : ""
+                  }`}
+                  title={`${a.name} · ${a.role}`}
+                  className={`group flex w-full min-w-[172px] shrink-0 items-center gap-2 rounded-xl border px-2 py-1.5 text-left transition lg:min-w-0 ${
+                    isFocused
+                      ? isDark
+                        ? "border-amber-400/55 bg-amber-400/[0.09]"
+                        : "border-amber-500/60 bg-amber-50"
+                      : isDark
+                        ? "border-white/[0.06] bg-white/[0.02] hover:border-white/15 hover:bg-white/[0.05]"
+                        : "border-slate-200 bg-white hover:border-slate-300"
+                  }`}
+                >
                   <span
-                    className={`nf-node !h-12 !w-12 ${
+                    className={`nf-node relative !h-8 !w-8 shrink-0 ${
                       isFocused
                         ? "nf-node-active text-[#f5c443]"
-                        : isActiveInChat
-                          ? isDark
-                            ? "border-emerald-400/65 text-emerald-300"
-                            : "border-emerald-500/75 text-emerald-700"
-                          : isDark
-                            ? "text-zinc-300 group-hover:text-amber-200"
-                            : "text-slate-600 group-hover:text-slate-950"
+                        : isDark
+                          ? "text-zinc-300 group-hover:text-amber-200"
+                          : "text-slate-600 group-hover:text-slate-950"
                     }`}
                   >
                     <AgentIcon
                       name={a.name}
                       role={a.role}
                       tools={a.tools}
-                      className="h-[19px] w-[19px]"
+                      className="h-4 w-4"
                     />
+                    {isActiveInChat && (
+                      <span
+                        aria-hidden="true"
+                        className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.9)] ${
+                          isDark ? "border-[#080808]" : "border-[#ededed]"
+                        }`}
+                      />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
                     <span
-                      className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 ${
-                        isDark ? "border-[#080808]" : "border-[#ededed]"
-                      } ${
-                        isActiveInChat
-                          ? "bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.9)]"
-                          : isFocused
-                            ? "bg-amber-400 shadow-[0_0_8px_rgba(245,196,67,0.9)]"
-                            : isDark
-                              ? "bg-zinc-600"
-                              : "bg-slate-400"
+                      className={`block truncate text-[12px] font-medium leading-tight ${
+                        isFocused
+                          ? isDark
+                            ? "text-zinc-100"
+                            : "text-slate-900"
+                          : isDark
+                            ? "text-zinc-300 group-hover:text-zinc-100"
+                            : "text-slate-700 group-hover:text-slate-950"
                       }`}
-                    />
+                    >
+                      {a.name}
+                    </span>
+                    <span
+                      className={`mt-0.5 block truncate text-[10.5px] leading-tight ${helperText}`}
+                    >
+                      {a.role}
+                    </span>
                   </span>
-                </span>
-                <span
-                  className={`w-full truncate text-center text-[11px] leading-tight ${
-                    isFocused
-                      ? isDark
-                        ? "font-semibold text-zinc-100"
-                        : "font-semibold text-slate-900"
-                      : isDark
-                        ? "text-zinc-400 group-hover:text-zinc-200"
-                        : "text-slate-600 group-hover:text-slate-900"
-                  }`}
-                >
-                  {a.name}
-                </span>
-                {isActiveInChat && (
-                  <span
-                    className={`text-[9.5px] font-medium ${
-                      isDark ? "text-emerald-400" : "text-emerald-600"
-                    }`}
-                  >
-                    Active in chat
-                  </span>
-                )}
-              </button>
-            );
-          })}
+                  {isActiveInChat && (
+                    <span
+                      className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[9.5px] font-medium ${
+                        isDark
+                          ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300"
+                          : "border-emerald-500/45 bg-emerald-50 text-emerald-700"
+                      }`}
+                    >
+                      Active
+                    </span>
+                  )}
+                </button>
+              );
+            })}
 
-          {/* Create New Assistant Circle */}
-          <button
-            type="button"
-            onClick={() => {
-              if (editingId === null && !templateTag && !isDirty) return;
-              if (!confirmDiscard()) return;
-              enterCreateMode();
-            }}
-            aria-pressed={editingId === null && templateTag === null}
-            aria-label="Create new assistant"
-            className="group relative flex w-[74px] shrink-0 flex-col items-center gap-1.5"
-          >
-            <span className="relative flex h-12 w-12 items-center justify-center">
-              {editingId === null && templateTag === null && (
-                <span
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute -inset-1 rounded-full border ${
-                    isDark ? "border-amber-400/70" : "border-amber-600/70"
-                  }`}
-                />
-              )}
+            {/* New Agent */}
+            <button
+              type="button"
+              onClick={() => {
+                if (editingId === null && !templateTag && !isDirty) return;
+                if (!confirmDiscard()) return;
+                enterCreateMode();
+              }}
+              aria-pressed={editingId === null}
+              aria-label="Create new agent"
+              className={`group flex w-full min-w-[172px] shrink-0 items-center gap-2 rounded-xl border border-dashed px-2 py-1.5 text-left transition lg:min-w-0 ${
+                editingId === null
+                  ? isDark
+                    ? "border-amber-400/55 bg-amber-400/[0.09]"
+                    : "border-amber-500/60 bg-amber-50"
+                  : isDark
+                    ? "border-white/15 bg-transparent hover:border-amber-400/45 hover:bg-white/[0.04]"
+                    : "border-slate-300 bg-transparent hover:border-amber-500 hover:bg-white"
+              }`}
+            >
               <span
-                className={`nf-node !h-12 !w-12 !border-dashed ${
-                  editingId === null && templateTag === null
+                className={`nf-node relative !h-8 !w-8 shrink-0 ${
+                  editingId === null
                     ? "nf-node-active text-[#f5c443]"
                     : isDark
                       ? "text-zinc-400 group-hover:text-amber-300"
                       : "text-slate-500 group-hover:text-amber-700"
                 }`}
               >
-                <Plus className="h-[18px] w-[18px]" />
+                <Plus className="h-4 w-4" />
               </span>
-            </span>
-            <span
-              className={`w-full truncate text-center text-[11px] leading-tight ${
-                editingId === null && templateTag === null
-                  ? isDark
-                    ? "font-semibold text-amber-300"
-                    : "font-semibold text-amber-700"
-                  : isDark
-                    ? "text-zinc-400 group-hover:text-zinc-200"
-                    : "text-slate-600 group-hover:text-slate-900"
-              }`}
-            >
-              New
-            </span>
-          </button>
-        </div>
-      </div>
-
-      {/* Scrollable Content: Main form card + separate Tools card */}
-      <div className="nf-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-1 pr-1">
-        {/* Main Form Card */}
-        <section className={`rounded-2xl border p-4 sm:p-5 ${cardClass}`}>
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className={`font-display text-[14px] font-semibold ${headingText}`}>
-              Assistant details
-            </h3>
-            {isEditingActive && (
-              <span
-                className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
-                  isDark
-                    ? "border-emerald-400/35 bg-emerald-400/10 text-emerald-300"
-                    : "border-emerald-500/40 bg-emerald-50 text-emerald-700"
-                }`}
-              >
-                Active in chat
-              </span>
-            )}
-            {savedFlash && (
-              <span
-                role="status"
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
-                  isDark
-                    ? "border-amber-400/45 bg-amber-400/15 text-amber-300"
-                    : "border-amber-500/50 bg-amber-50 text-amber-800"
-                }`}
-              >
-                <Check className="h-3 w-3" />
-                Saved
-              </span>
-            )}
-            <span className={`ml-auto text-[11px] ${helperText}`}>
-              {editingId
-                ? `Editing assistant ${focusedIdx + 1} of ${assistants.length}`
-                : templateTag
-                  ? `New from preset: ${templateTag}`
-                  : "New assistant"}
-            </span>
-          </div>
-
-          {/* Presets */}
-          <div
-            className={`mt-3 flex flex-wrap items-center gap-1.5 border-b pb-3.5 ${
-              isDark ? "border-white/[0.07]" : "border-slate-200"
-            }`}
-          >
-            <span
-              className={`mr-1 inline-flex items-center gap-1.5 text-[11px] ${mutedText}`}
-            >
-              <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-              Start with a preset
-            </span>
-            {AGENT_TEMPLATES.map((template) => (
-              <button
-                key={template.label}
-                type="button"
-                onClick={() => {
-                  if (templateTag === template.label && editingId === null) {
-                    return;
-                  }
-                  if (!confirmDiscard()) return;
-                  applyTemplate(template);
-                }}
-                className={`nf-preset !px-2.5 !py-1.5 !text-[11.5px] ${
-                  templateTag === template.label && editingId === null
-                    ? "nf-preset-active"
-                    : ""
-                }`}
-              >
-                {template.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Upper deck: avatar + helpers | identity fields */}
-          <div className="mt-4 grid gap-4 lg:grid-cols-[236px_1fr] lg:gap-5">
-            {/* Left: avatar, counts, thinking helpers */}
-            <div
-              className={`flex flex-col gap-4 rounded-xl border p-4 ${softCardClass}`}
-            >
-              <div className="flex flex-col items-center gap-3">
-                <div className="relative flex h-[124px] w-[124px] items-center justify-center">
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 124 124"
-                    className="pointer-events-none absolute inset-0 h-full w-full"
-                  >
-                    <circle
-                      cx="62"
-                      cy="62"
-                      r="58"
-                      fill="none"
-                      stroke={
-                        isDark
-                          ? "rgba(255, 255, 255, 0.12)"
-                          : "rgba(15, 23, 42, 0.12)"
-                      }
-                      strokeWidth="1"
-                      strokeDasharray="2 6"
-                    />
-                    <circle
-                      cx="62"
-                      cy="62"
-                      r={dialRadius}
-                      fill="none"
-                      stroke={
-                        isDark
-                          ? "rgba(255, 255, 255, 0.08)"
-                          : "rgba(15, 23, 42, 0.08)"
-                      }
-                      strokeWidth="3.5"
-                    />
-                    <circle
-                      cx="62"
-                      cy="62"
-                      r={dialRadius}
-                      fill="none"
-                      stroke={isDark ? "#f5c443" : "#eab308"}
-                      strokeWidth="3.5"
-                      strokeLinecap="round"
-                      strokeDasharray={dialCircumference}
-                      strokeDashoffset={dialDashOffset}
-                      transform="rotate(-90 62 62)"
-                      style={{
-                        transition: "stroke-dashoffset 0.28s ease",
-                        filter: isDark
-                          ? "drop-shadow(0 0 6px rgba(245, 196, 67, 0.55))"
-                          : "drop-shadow(0 0 4px rgba(234, 179, 8, 0.35))",
-                      }}
-                    />
-                  </svg>
-                  <div
-                    className={`nf-node nf-node-active relative z-10 !h-16 !w-16 ${
-                      isDark ? "text-amber-300" : "text-amber-600"
-                    }`}
-                  >
-                    <AgentIcon
-                      name={name}
-                      role={role}
-                      tools={tools}
-                      className="h-7 w-7"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex w-full flex-wrap items-center justify-center gap-1.5 text-[11px]">
-                  <span
-                    className={`rounded-full border px-2 py-0.5 ${
-                      isDark
-                        ? "border-amber-400/30 bg-amber-400/10 text-amber-300"
-                        : "border-amber-500/40 bg-amber-50 text-amber-800"
-                    }`}
-                  >
-                    {tools.length} of {TOOL_OPTIONS.length} tools on
-                  </span>
-                  <span
-                    className={`rounded-full border px-2 py-0.5 ${
-                      isDark
-                        ? "border-white/10 bg-white/[0.04] text-zinc-300"
-                        : "border-slate-200 bg-white text-slate-700"
-                    }`}
-                  >
-                    {smartCount} of 3 helpers on
-                  </span>
-                </div>
-              </div>
-
-              <div
-                className={`border-t pt-3.5 ${
-                  isDark ? "border-white/[0.07]" : "border-slate-200"
-                }`}
-              >
-                <div
-                  className={`mb-2 text-[11px] font-medium ${mutedText}`}
-                >
-                  Thinking helpers
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  {SMART_HELPERS.map((helper) => {
-                    const HelperIcon = helper.icon;
-                    const on =
-                      helper.id === "memory"
-                        ? memoryOn
-                        : helper.id === "plan"
-                          ? planTasksOn
-                          : selfCheckOn;
-                    const toggle = () => {
-                      if (helper.id === "memory") setMemoryOn((v) => !v);
-                      else if (helper.id === "plan") setPlanTasksOn((v) => !v);
-                      else setSelfCheckOn((v) => !v);
-                    };
-                    return (
-                      <button
-                        key={helper.id}
-                        type="button"
-                        role="switch"
-                        aria-checked={on}
-                        aria-label={helper.label}
-                        onClick={toggle}
-                        className={`flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left transition ${
-                          on
-                            ? isDark
-                              ? "border-amber-400/40 bg-amber-400/[0.08]"
-                              : "border-amber-500/50 bg-amber-50"
-                            : isDark
-                              ? "border-white/[0.05] bg-transparent hover:border-white/15 hover:bg-white/[0.03]"
-                              : "border-slate-200 bg-white hover:border-slate-300"
-                        }`}
-                      >
-                        <span
-                          className={`nf-power-node !h-8 !w-8 shrink-0 ${
-                            on
-                              ? "nf-power-node-active text-[#f5c443]"
-                              : isDark
-                                ? "text-zinc-500"
-                                : "text-slate-400"
-                          }`}
-                        >
-                          <HelperIcon className="h-[15px] w-[15px]" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span
-                            className={`block text-[12px] font-medium leading-tight ${
-                              on
-                                ? isDark
-                                  ? "text-amber-100"
-                                  : "text-amber-900"
-                                : isDark
-                                  ? "text-zinc-300"
-                                  : "text-slate-700"
-                            }`}
-                          >
-                            {helper.label}
-                          </span>
-                          <span
-                            className={`mt-0.5 block text-[10.5px] leading-snug ${helperText}`}
-                          >
-                            {helper.hint}
-                          </span>
-                        </span>
-                        <span
-                          className={`shrink-0 text-[10px] font-medium ${
-                            on
-                              ? isDark
-                                ? "text-amber-300"
-                                : "text-amber-700"
-                              : isDark
-                                ? "text-zinc-500"
-                                : "text-slate-400"
-                          }`}
-                        >
-                          {on ? "On" : "Off"}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            {/* Right: identity fields */}
-            <div className="flex flex-col gap-3">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="flex flex-col gap-1.5">
-                  <span
-                    className={`text-[11.5px] font-medium ${mutedText}`}
-                  >
-                    Assistant name
-                  </span>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Research Buddy"
-                    aria-label="Assistant name"
-                    className="nf-field px-3 py-2.5 font-display text-[13px] font-medium"
-                  />
-                  {!name.trim() && (
-                    <span
-                      className={`text-[10.5px] ${
-                        isDark ? "text-amber-300/80" : "text-amber-700"
-                      }`}
-                    >
-                      Add a name to save this assistant.
-                    </span>
-                  )}
-                </label>
-                <label className="flex flex-col gap-1.5">
-                  <span
-                    className={`text-[11.5px] font-medium ${mutedText}`}
-                  >
-                    Short role
-                  </span>
-                  <input
-                    type="text"
-                    value={role}
-                    onChange={(e) => setRole(e.target.value)}
-                    placeholder="e.g. Deep research and fact checks"
-                    aria-label="Short role"
-                    className="nf-field px-3 py-2.5 text-[13px]"
-                  />
-                </label>
-              </div>
-
-              <label className="flex flex-col gap-1.5">
-                <span className={`text-[11.5px] font-medium ${mutedText}`}>
-                  Instructions
-                </span>
-                <textarea
-                  rows={6}
-                  value={instructions}
-                  onChange={(e) => setInstructions(e.target.value)}
-                  placeholder="Write in plain English: tone, steps, and format."
-                  aria-label="Instructions"
-                  className="nf-field nf-scroll min-h-[148px] resize-none px-3 py-2.5 text-[13px] leading-relaxed"
-                />
-                <span className={`text-[10.5px] ${helperText}`}>
-                  Tell the assistant how it should reply. Plain words work
-                  best.
-                </span>
-              </label>
-            </div>
-          </div>
-        </section>
-
-        {/* Separate Tools Card (Tools below the main form) */}
-        <section className={`rounded-2xl border p-4 sm:p-5 ${cardClass}`}>
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3
-                className={`font-display text-[14px] font-semibold ${headingText}`}
-              >
-                Tools
-              </h3>
-              <span
-                className={`rounded-full border px-2 py-0.5 text-[10.5px] ${
-                  isDark
-                    ? "border-amber-400/30 bg-amber-400/10 text-amber-300"
-                    : "border-amber-500/40 bg-amber-50 text-amber-800"
-                }`}
-              >
-                {tools.length} of {TOOL_OPTIONS.length} on
-              </span>
-            </div>
-            <p className={`text-[11.5px] ${mutedText}`}>
-              Tap a tool to turn it on or off.
-            </p>
-          </div>
-
-          {/* Category Filter Tabs */}
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setPowerGroup("All")}
-              className={`nf-preset !px-2.5 !py-1.5 !text-[11px] ${
-                powerGroup === "All" ? "nf-preset-active" : ""
-              }`}
-            >
-              All ({tools.length})
-            </button>
-            {TOOL_OPTION_GROUPS.map((g) => {
-              const count = g.options.filter((o) =>
-                tools.includes(o.id)
-              ).length;
-              return (
-                <button
-                  key={g.title}
-                  type="button"
-                  onClick={() => setPowerGroup(g.title)}
-                  className={`nf-preset !px-2.5 !py-1.5 !text-[11px] ${
-                    powerGroup === g.title ? "nf-preset-active" : ""
+              <span className="min-w-0 flex-1">
+                <span
+                  className={`block text-[12px] font-medium leading-tight ${
+                    editingId === null
+                      ? isDark
+                        ? "text-amber-200"
+                        : "text-amber-900"
+                      : isDark
+                        ? "text-zinc-300 group-hover:text-zinc-100"
+                        : "text-slate-700 group-hover:text-slate-950"
                   }`}
                 >
-                  {g.title}
-                  {count > 0 ? ` (${count})` : ""}
-                </button>
-              );
-            })}
+                  New agent
+                </span>
+                <span
+                  className={`mt-0.5 block truncate text-[10.5px] leading-tight ${helperText}`}
+                >
+                  Start blank or from a preset
+                </span>
+              </span>
+            </button>
+          </div>
+        </aside>
+
+        {/* Editor */}
+        <section
+          className={`flex min-h-0 flex-col overflow-hidden rounded-2xl border ${cardClass}`}
+        >
+          {/* Editor Header */}
+          <div
+            className={`flex flex-wrap items-center gap-2 border-b px-3 py-2 sm:px-4 ${dividerClass}`}
+          >
+            <span
+              className={`nf-node nf-node-active relative !h-8 !w-8 shrink-0 ${
+                isDark ? "text-amber-300" : "text-amber-600"
+              }`}
+            >
+              <AgentIcon
+                name={name}
+                role={role}
+                tools={tools}
+                className="h-4 w-4"
+              />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3
+                  className={`truncate font-display text-[14px] font-semibold ${headingText}`}
+                >
+                  {name.trim() ||
+                    (editingId ? "Untitled agent" : "New agent")}
+                </h3>
+                {isEditingActive && (
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                      isDark
+                        ? "border-emerald-400/35 bg-emerald-400/10 text-emerald-300"
+                        : "border-emerald-500/40 bg-emerald-50 text-emerald-700"
+                    }`}
+                  >
+                    Active in chat
+                  </span>
+                )}
+              </div>
+              <p className={`mt-0.5 truncate text-[11.5px] ${mutedText}`}>
+                {role.trim() ||
+                  (templateTag
+                    ? `Preset: ${templateTag}`
+                    : editingId
+                      ? "No role set"
+                      : "Set a name, role and instructions")}
+              </p>
+            </div>
+            {editingId && !isEditingActive && (
+              <button
+                type="button"
+                onClick={() => onSelectAssistant(editingId)}
+                className={`nf-chamfer inline-flex shrink-0 items-center gap-1.5 border px-3 py-1.5 text-xs font-medium transition ${
+                  isDark
+                    ? "border-emerald-400/40 bg-emerald-400/[0.08] text-emerald-200 hover:border-emerald-400/70"
+                    : "border-emerald-500/50 bg-emerald-50 text-emerald-800 hover:border-emerald-600"
+                }`}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Use in chat
+              </button>
+            )}
           </div>
 
-          <div className="mt-4 flex flex-col gap-4">
-            {visibleGroups.map((group) => (
-              <div key={group.title} className="flex flex-col gap-2">
-                {powerGroup === "All" && (
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`text-[11px] font-medium ${mutedText}`}
-                    >
-                      {group.title}
-                    </span>
-                    <span
-                      className={`h-px flex-1 ${
-                        isDark ? "bg-white/[0.06]" : "bg-slate-200"
-                      }`}
-                    />
-                  </div>
-                )}
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                  {group.options.map((opt) => {
-                    const active = tools.includes(opt.id);
-                    const PowerIcon = POWER_ICONS[opt.id] ?? Sparkles;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        role="switch"
-                        aria-checked={active}
-                        aria-label={opt.label}
-                        onClick={() => toggleTool(opt.id)}
-                        title={opt.label}
-                        className={`flex items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition ${
-                          active
-                            ? isDark
-                              ? "border-amber-400/50 bg-amber-400/[0.08] text-amber-50 hover:border-amber-400/70"
-                              : "border-amber-500/55 bg-amber-50 text-amber-950 hover:border-amber-600"
-                            : isDark
-                              ? "border-white/[0.07] bg-white/[0.02] text-zinc-300 hover:border-white/20 hover:bg-white/[0.05]"
-                              : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
-                        }`}
+          {/* Tabs */}
+          <div
+            role="tablist"
+            aria-label="Agent sections"
+            className={`flex items-center gap-1 border-b px-3 sm:px-4 ${dividerClass}`}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "details"}
+              onClick={() => setTab("details")}
+              className={`-mb-px inline-flex items-center gap-1.5 border-b-2 px-2.5 py-1.5 text-[12px] font-medium transition ${
+                tab === "details"
+                  ? isDark
+                    ? "border-amber-400 text-amber-300"
+                    : "border-amber-500 text-amber-800"
+                  : isDark
+                    ? "border-transparent text-zinc-400 hover:text-zinc-200"
+                    : "border-transparent text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Details
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "tools"}
+              onClick={() => setTab("tools")}
+              className={`-mb-px inline-flex items-center gap-1.5 border-b-2 px-2.5 py-1.5 text-[12px] font-medium transition ${
+                tab === "tools"
+                  ? isDark
+                    ? "border-amber-400 text-amber-300"
+                    : "border-amber-500 text-amber-800"
+                  : isDark
+                    ? "border-transparent text-zinc-400 hover:text-zinc-200"
+                    : "border-transparent text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Tools
+              <span
+                className={`nf-tabular rounded-full border px-1.5 py-0.5 font-mono text-[10px] ${
+                  isDark
+                    ? "border-white/10 bg-white/[0.04] text-zinc-300"
+                    : "border-slate-200 bg-white text-slate-600"
+                }`}
+              >
+                {tools.length}
+              </span>
+            </button>
+          </div>
+
+          {/* Tab Body */}
+          <div className="nf-scroll min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+            {tab === "details" ? (
+              <>
+                {editingId === null && (
+                  <div
+                    className={`mb-4 rounded-xl border p-3.5 ${softCardClass}`}
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+                      <span
+                        className={`text-[11.5px] font-medium ${mutedText}`}
                       >
+                        Start with a preset (optional)
+                      </span>
+                      {templateTag && (
                         <span
-                          className={`nf-power-node !h-8 !w-8 shrink-0 ${
-                            active
-                              ? "nf-power-node-active text-[#f5c443]"
-                              : isDark
-                                ? "text-zinc-400"
-                                : "text-slate-500"
+                          className={`ml-auto text-[10.5px] ${helperText}`}
+                        >
+                          Preset: {templateTag}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {AGENT_TEMPLATES.map((template) => (
+                        <button
+                          key={template.label}
+                          type="button"
+                          onClick={() => {
+                            if (
+                              templateTag === template.label &&
+                              editingId === null
+                            ) {
+                              return;
+                            }
+                            if (!confirmDiscard()) return;
+                            applyTemplate(template);
+                          }}
+                          className={`nf-preset !px-2.5 !py-1.5 !text-[11.5px] ${
+                            templateTag === template.label &&
+                            editingId === null
+                              ? "nf-preset-active"
+                              : ""
                           }`}
                         >
-                          <PowerIcon className="h-[15px] w-[15px]" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[12px] font-medium leading-tight">
-                            {opt.label}
-                          </span>
+                          {template.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="flex flex-col gap-1.5">
+                    <span
+                      className={`text-[11.5px] font-medium ${mutedText}`}
+                    >
+                      Assistant name
+                    </span>
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g. Research Buddy"
+                      aria-label="Assistant name"
+                      className="nf-field px-3 py-2.5 font-display text-[13px] font-medium"
+                    />
+                    {!name.trim() && (
+                      <span
+                        className={`text-[10.5px] ${
+                          isDark ? "text-amber-300/80" : "text-amber-700"
+                        }`}
+                      >
+                        Add a name to save this agent.
+                      </span>
+                    )}
+                  </label>
+                  <label className="flex flex-col gap-1.5">
+                    <span
+                      className={`text-[11.5px] font-medium ${mutedText}`}
+                    >
+                      Short role
+                    </span>
+                    <input
+                      type="text"
+                      value={role}
+                      onChange={(e) => setRole(e.target.value)}
+                      placeholder="e.g. Deep research and fact checks"
+                      aria-label="Short role"
+                      className="nf-field px-3 py-2.5 text-[13px]"
+                    />
+                  </label>
+                </div>
+
+                <label className="mt-3 flex flex-col gap-1.5">
+                  <span className={`text-[11.5px] font-medium ${mutedText}`}>
+                    Instructions
+                  </span>
+                  <textarea
+                    rows={6}
+                    value={instructions}
+                    onChange={(e) => setInstructions(e.target.value)}
+                    placeholder="Write in plain English: tone, steps, and format."
+                    aria-label="Instructions"
+                    className="nf-field nf-scroll min-h-[132px] resize-none px-3 py-2.5 text-[13px] leading-relaxed"
+                  />
+                  <span className={`text-[10.5px] ${helperText}`}>
+                    Tell the agent how it should reply. Plain words work best.
+                  </span>
+                </label>
+
+                <div
+                  className={`mt-4 border-t pt-4 ${dividerClass}`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      className={`text-[11.5px] font-medium ${mutedText}`}
+                    >
+                      Thinking helpers
+                    </span>
+                    <span className={`text-[11px] ${helperText}`}>
+                      {smartCount} of 3 on
+                    </span>
+                  </div>
+                  <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
+                    {SMART_HELPERS.map((helper) => {
+                      const HelperIcon = helper.icon;
+                      const on =
+                        helper.id === "memory"
+                          ? memoryOn
+                          : helper.id === "plan"
+                            ? planTasksOn
+                            : selfCheckOn;
+                      const toggle = () => {
+                        if (helper.id === "memory") setMemoryOn((v) => !v);
+                        else if (helper.id === "plan") setPlanTasksOn((v) => !v);
+                        else setSelfCheckOn((v) => !v);
+                      };
+                      return (
+                        <button
+                          key={helper.id}
+                          type="button"
+                          role="switch"
+                          aria-checked={on}
+                          aria-label={helper.label}
+                          onClick={toggle}
+                          className={`flex items-start gap-2.5 rounded-xl border px-2.5 py-2.5 text-left transition ${
+                            on
+                              ? isDark
+                                ? "border-amber-400/40 bg-amber-400/[0.08]"
+                                : "border-amber-500/50 bg-amber-50"
+                              : isDark
+                                ? "border-white/[0.06] bg-transparent hover:border-white/15 hover:bg-white/[0.03]"
+                                : "border-slate-200 bg-white hover:border-slate-300"
+                          }`}
+                        >
                           <span
-                            className={`mt-0.5 block text-[10.5px] leading-none ${
-                              active
-                                ? isDark
-                                  ? "text-amber-300"
-                                  : "text-amber-700"
+                            className={`nf-power-node !h-8 !w-8 shrink-0 ${
+                              on
+                                ? "nf-power-node-active text-[#f5c443]"
                                 : isDark
                                   ? "text-zinc-500"
                                   : "text-slate-400"
                             }`}
                           >
-                            {active ? "On" : "Off"}
+                            <HelperIcon className="h-[15px] w-[15px]" />
                           </span>
-                        </span>
-                        {active && (
-                          <Check className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                        )}
-                      </button>
-                    );
-                  })}
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center justify-between gap-1">
+                              <span
+                                className={`text-[12px] font-medium leading-tight ${
+                                  on
+                                    ? isDark
+                                      ? "text-amber-100"
+                                      : "text-amber-900"
+                                    : isDark
+                                      ? "text-zinc-300"
+                                      : "text-slate-700"
+                                }`}
+                              >
+                                {helper.label}
+                              </span>
+                              <span
+                                className={`text-[10px] font-medium ${
+                                  on
+                                    ? isDark
+                                      ? "text-amber-300"
+                                      : "text-amber-700"
+                                    : isDark
+                                      ? "text-zinc-500"
+                                      : "text-slate-400"
+                                }`}
+                              >
+                                {on ? "On" : "Off"}
+                              </span>
+                            </span>
+                            <span
+                              className={`mt-0.5 block text-[10.5px] leading-snug ${helperText}`}
+                            >
+                              {helper.hint}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
+              </>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4
+                      className={`font-display text-[13px] font-bold ${
+                        isDark ? "text-amber-300" : "text-amber-700"
+                      }`}
+                    >
+                      Tools
+                    </h4>
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[10.5px] ${
+                        isDark
+                          ? "border-amber-400/30 bg-amber-400/10 text-amber-300"
+                          : "border-amber-500/40 bg-amber-50 text-amber-800"
+                      }`}
+                    >
+                      {tools.length} of {TOOL_OPTIONS.length} on
+                    </span>
+                  </div>
+                  <p className={`text-[11.5px] ${mutedText}`}>
+                    Tap a circle to turn a tool on or off.
+                  </p>
+                </div>
+
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <label className="relative min-w-[180px] flex-1 sm:max-w-[240px]">
+                    <Search
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--nf-text-dim)]"
+                    />
+                    <input
+                      type="text"
+                      value={toolSearch}
+                      onChange={(e) => setToolSearch(e.target.value)}
+                      placeholder="Find a tool"
+                      aria-label="Find a tool"
+                      className="nf-field !py-1.5 !pl-8 !pr-2.5 !text-[11.5px]"
+                    />
+                  </label>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPowerGroup("All")}
+                      className={`nf-preset !px-2.5 !py-1.5 !text-[11px] ${
+                        powerGroup === "All" && !query ? "nf-preset-active" : ""
+                      }`}
+                    >
+                      All ({tools.length})
+                    </button>
+                    {TOOL_OPTION_GROUPS.map((g) => {
+                      const count = g.options.filter((o) =>
+                        tools.includes(o.id)
+                      ).length;
+                      return (
+                        <button
+                          key={g.title}
+                          type="button"
+                          onClick={() => setPowerGroup(g.title)}
+                          className={`nf-preset !px-2.5 !py-1.5 !text-[11px] ${
+                            powerGroup === g.title && !query
+                              ? "nf-preset-active"
+                              : ""
+                          }`}
+                        >
+                          {g.title}
+                          {count > 0 ? ` (${count})` : ""}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="mt-3 flex flex-col gap-3.5">
+                  {visibleGroups.length === 0 && (
+                    <p className={`py-6 text-center text-[12px] ${helperText}`}>
+                      No tools match “{toolSearch.trim()}”.
+                    </p>
+                  )}
+                  {visibleGroups.map((group) => (
+                    <div key={group.title} className="flex flex-col gap-1.5">
+                      {(powerGroup === "All" || query) && (
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`text-[11.5px] font-bold ${
+                              isDark ? "text-amber-300" : "text-amber-700"
+                            }`}
+                          >
+                            {group.title}
+                          </span>
+                          <span
+                            className={`h-px flex-1 ${
+                              isDark
+                                ? "bg-gradient-to-r from-amber-400/35 to-transparent"
+                                : "bg-gradient-to-r from-amber-500/35 to-transparent"
+                            }`}
+                          />
+                        </div>
+                      )}
+                      <div className="grid grid-cols-3 gap-x-1 gap-y-2.5 sm:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
+                        {group.options.map((opt) => {
+                          const active = tools.includes(opt.id);
+                          const PowerIcon = POWER_ICONS[opt.id] ?? Sparkles;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              role="switch"
+                              aria-checked={active}
+                              aria-label={opt.label}
+                              onClick={() => toggleTool(opt.id)}
+                              title={opt.label}
+                              className="group flex flex-col items-center gap-1 rounded-xl px-1 py-1 text-center transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
+                            >
+                              <span
+                                className={`nf-power-node relative !h-11 !w-11 shrink-0 ${
+                                  active
+                                    ? "nf-power-node-active text-[#f5c443]"
+                                    : isDark
+                                      ? "text-zinc-400 group-hover:text-amber-200"
+                                      : "text-slate-500 group-hover:text-amber-700"
+                                }`}
+                              >
+                                <PowerIcon className="h-[18px] w-[18px]" />
+                                {active && (
+                                  <span
+                                    aria-hidden="true"
+                                    className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.9)] ${
+                                      isDark
+                                        ? "border-[#0b0b0c]"
+                                        : "border-[#f4f4f5]"
+                                    }`}
+                                  />
+                                )}
+                              </span>
+                              <span
+                                className={`line-clamp-2 max-w-[92px] text-[10.5px] font-bold leading-tight ${
+                                  active
+                                    ? isDark
+                                      ? "text-amber-200"
+                                      : "text-amber-800"
+                                    : isDark
+                                      ? "text-zinc-300 group-hover:text-zinc-100"
+                                      : "text-slate-600 group-hover:text-slate-950"
+                                }`}
+                              >
+                                {opt.label}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <p className={`mt-3 text-[11px] ${helperText}`}>
+                  Built-in tools work free. “Your accounts” tools use your own
+                  key in Settings → Tool Keys. Writes always ask first.
+                </p>
+              </>
+            )}
           </div>
 
-          <p className={`mt-4 text-[11px] ${helperText}`}>
-            Built-in tools work free. “Your accounts” tools use your own key in
-            Settings → Tool Keys. Writes always ask first.
-          </p>
+          {/* Action Bar */}
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2 sm:px-4 ${dividerClass}`}
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              {editingId === null && assistants.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!confirmDiscard()) return;
+                    const fallback =
+                      assistants.find((a) => a.id === activeAssistantId) ??
+                      assistants[0];
+                    if (fallback) loadAssistant(fallback);
+                  }}
+                  className={`nf-chamfer border px-3.5 py-2 text-xs font-medium transition ${
+                    isDark
+                      ? "border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/10"
+                      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  Cancel
+                </button>
+              )}
+              {editingId !== null && assistants.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  aria-label="Delete agent"
+                  className={`nf-chamfer inline-flex items-center gap-1.5 border px-3.5 py-2 text-xs font-medium transition ${
+                    isDark
+                      ? "border-white/10 bg-white/[0.03] text-zinc-400 hover:border-red-400/45 hover:bg-red-500/10 hover:text-red-300"
+                      : "border-slate-300 bg-white text-slate-600 hover:border-red-400 hover:bg-red-50 hover:text-red-600"
+                  }`}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete
+                </button>
+              )}
+              {isDirty ? (
+                <span
+                  className={`text-[11px] ${
+                    isDark ? "text-amber-300/85" : "text-amber-700"
+                  }`}
+                >
+                  Unsaved changes
+                </span>
+              ) : savedFlash ? (
+                <span
+                  role="status"
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                    isDark
+                      ? "border-amber-400/45 bg-amber-400/15 text-amber-300"
+                      : "border-amber-500/50 bg-amber-50 text-amber-800"
+                  }`}
+                >
+                  <Check className="h-3 w-3" />
+                  Saved
+                </span>
+              ) : null}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={!name.trim()}
+              className="nf-chamfer inline-flex items-center gap-1.5 bg-gradient-to-r from-[#fde047] via-[#f5c443] to-[#eab308] px-5 py-2 font-display text-xs font-semibold text-slate-950 shadow-[0_2px_14px_rgba(234,179,8,0.3)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              {editingId ? "Save changes" : "Create agent"}
+            </button>
+          </div>
         </section>
-      </div>
-
-      {/* Bottom Action Bar */}
-      <div
-        className={`flex flex-wrap items-center justify-between gap-2 border-t pt-3 ${
-          isDark ? "border-white/10" : "border-slate-200"
-        }`}
-      >
-        <div className="flex items-center gap-2">
-          {editingId === null && assistants.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                if (!confirmDiscard()) return;
-                const fallback =
-                  assistants.find((a) => a.id === activeAssistantId) ??
-                  assistants[0];
-                if (fallback) loadAssistant(fallback);
-              }}
-              className={`nf-chamfer border px-3.5 py-2 text-xs font-medium transition ${
-                isDark
-                  ? "border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/10"
-                  : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
-            >
-              Cancel
-            </button>
-          )}
-          {editingId !== null && assistants.length > 1 && (
-            <button
-              type="button"
-              onClick={handleDelete}
-              aria-label="Delete assistant"
-              className={`nf-chamfer inline-flex items-center gap-1.5 border px-3.5 py-2 text-xs font-medium transition ${
-                isDark
-                  ? "border-white/10 bg-white/[0.03] text-zinc-400 hover:border-red-400/45 hover:bg-red-500/10 hover:text-red-300"
-                  : "border-slate-300 bg-white text-slate-600 hover:border-red-400 hover:bg-red-50 hover:text-red-600"
-              }`}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete
-            </button>
-          )}
-          {isDirty && (
-            <span
-              className={`text-[11px] ${
-                isDark ? "text-amber-300/85" : "text-amber-700"
-              }`}
-            >
-              Unsaved changes
-            </span>
-          )}
-        </div>
-
-        <button
-          type="button"
-          onClick={handleSubmit}
-          disabled={!name.trim()}
-          className="nf-chamfer inline-flex items-center gap-1.5 bg-gradient-to-r from-[#fde047] via-[#f5c443] to-[#eab308] px-5 py-2 font-display text-xs font-semibold text-slate-950 shadow-[0_2px_14px_rgba(234,179,8,0.3)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          {editingId ? "Save Changes" : "Create Assistant"}
-        </button>
       </div>
     </div>
   );

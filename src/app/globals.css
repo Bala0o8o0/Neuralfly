@@ -291,6 +291,30 @@ body {
   transform: none;
 }
 
+.nf-frame-corner {
+  position: absolute;
+  z-index: 16;
+  width: 64px;
+  height: 64px;
+  pointer-events: none;
+  overflow: visible;
+}
+.nf-frame-corner path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+  transition: stroke 0.28s ease;
+}
+.nf-frame-edge {
+  position: absolute;
+  z-index: 16;
+  pointer-events: none;
+  background: var(--nf-frame-line);
+}
+.nf-frame-edge-dim {
+  background: var(--nf-frame-dim);
+}
 .nf-frame-svg {
   position: absolute;
   inset: 0;
@@ -815,6 +839,74 @@ body {
   border-color: rgba(245, 196, 67, 0.72);
   box-shadow: 0 0 0 3px rgba(245, 196, 67, 0.14);
   outline: none;
+}
+
+/* Themed dropdown: trigger + portal menu (no browser blue highlight) */
+.nf-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.nf-select-trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.nf-menu {
+  z-index: 120;
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid var(--nf-border-strong);
+  background: var(--nf-surface-strong);
+  box-shadow: var(--nf-shadow);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color-scheme: inherit;
+  scrollbar-width: thin;
+  scrollbar-color: var(--nf-scroll-thumb) transparent;
+}
+.nf-menu-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--nf-text);
+  font-size: 12.5px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+.nf-menu-item-active,
+.nf-menu-item:hover {
+  background: rgba(245, 196, 67, 0.13);
+  color: #fde047;
+}
+.nf-menu-item-selected {
+  border-color: rgba(245, 196, 67, 0.45);
+  background: rgba(245, 196, 67, 0.1);
+  color: var(--nf-gold);
+}
+[data-theme="light"] .nf-menu {
+  background: #ffffff;
+}
+[data-theme="light"] .nf-menu-item-active,
+[data-theme="light"] .nf-menu-item:hover {
+  background: rgba(234, 179, 8, 0.16);
+  color: #92400e;
+}
+[data-theme="light"] .nf-menu-item-selected {
+  border-color: rgba(202, 138, 4, 0.5);
+  background: rgba(234, 179, 8, 0.12);
+  color: #92400e;
 }
 
 .nf-preset {

@@ -2834,6 +2834,7 @@ export function NeuralFlyWorkspace() {
                             ),
                           );
                           pushLog(`Updated ${name}`, "success");
+                          return id;
                         } else {
                           const created: Assistant = {
                             id: `a-${Date.now()}`,
@@ -2848,6 +2849,7 @@ export function NeuralFlyWorkspace() {
                           setAssistants((prev) => [...prev, created]);
                           setActiveAssistantId(created.id);
                           pushLog(`Created ${name}`, "success");
+                          return created.id;
                         }
                       }}
                       onDeleteAssistant={(id) => {

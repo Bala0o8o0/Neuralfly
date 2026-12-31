@@ -59,3 +59,8 @@ next-env.d.ts
 
 # empty or local-only folders
 /scripts
+
+# testing output (regenerated every run — never commit)
+/test-results/
+/playwright-report/
+/blob-report/

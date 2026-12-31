@@ -1,0 +1,54 @@
+# WHAT:   Semgrep rules — scans your code for dangerous patterns.
+# WHY:    Catches eval(), raw HTML injection, hard-coded secrets early.
+# RUN:    semgrep scan --config .semgrep.yml src
+#         (install once:  pip install semgrep   — or use your CI runner)
+# TOKENS: 0 AI tokens. Runs locally, your code never leaves your PC.
+#
+# Beginner note: each "rule" below = one thing we never want to see.
+# If Semgrep prints a finding, it shows file + line number.
+
+rules:
+  # 🚫 Never use eval() or new Function() — they run text as code.
+  - id: neuralfly-no-eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "eval()/new Function() can run attacker text as code. Use the safe-math parser instead."
+    patterns:
+      - pattern-either:
+          - pattern: eval(...)
+          - pattern: new Function(...)
+
+  # 🚫 Never inject raw HTML into the page (XSS risk).
+  - id: neuralfly-no-dangerously-set-inner-html
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "dangerouslySetInnerHTML bypasses React escaping. Render through safe components."
+    pattern-regex: "dangerouslySetInnerHTML"
+
+  # 🚫 Never assign element.innerHTML directly.
+  - id: neuralfly-no-innerhtml-assignment
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "Setting .innerHTML can inject scripts. Use textContent or React rendering."
+    pattern-regex: "\\.innerHTML\\s*="
+
+  # 🚫 Never shell out to child_process from app code.
+  - id: neuralfly-no-child-process
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "child_process runs shell commands — not allowed in NeuralFly. Use the E2B sandbox tool."
+    pattern-regex: "child_process"
+
+  # 🚫 Never hard-code a long secret string in source code.
+  #    Real keys belong in browser storage (BYOK) or env vars — never in git.
+  #    Test files are excluded: they intentionally use tiny fake values.
+  - id: neuralfly-no-hardcoded-secrets
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "Possible hard-coded secret. Move keys to localStorage (BYOK) or environment variables."
+    paths:
+      exclude:
+        - "tests/**"
+        - "e2e/**"
+        - "promptfoo/**"
+    pattern-regex: '(apiKey|api_key|secret|password|token)\s*[:=]\s*"[^"]{16,}"'

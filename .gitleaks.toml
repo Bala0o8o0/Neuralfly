@@ -1,0 +1,22 @@
+# WHAT:   Gitleaks settings — scans git history for leaked API keys.
+# WHY:    One accidental commit of a real key = anyone can use your credits.
+# RUN:    gitleaks detect
+#         (install once: https://github.com/gitleaks/gitleaks — or your CI runner)
+# TOKENS: 0 AI tokens. Runs locally, nothing is uploaded.
+
+title = "NeuralFly gitleaks config"
+
+# Start from Gitleaks' built-in rules (OpenAI, Google, GitHub keys, etc.),
+# then add our small allowlist below.
+[extend]
+useDefault = true
+
+# Beginner docs describe key *shapes* with ellipsis placeholders
+# (e.g. in docs/TESTING-AND-SECURITY.md). Those are not real keys,
+# so we skip that one documentation file. Everything else is scanned.
+[allowlist]
+description = "Beginner docs examples + localStorage key NAMES (not secrets)"
+paths = ['docs/TESTING-AND-SECURITY\.md']
+# localStorage key names like neuralfly_api_keys_v2 are identifiers,
+# not secrets — the actual keys users paste are never in the code.
+regexes = ['neuralfly_[a-z_]+_v[0-9]+']
