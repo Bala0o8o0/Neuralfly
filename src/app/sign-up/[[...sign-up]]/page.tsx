@@ -7,28 +7,17 @@
  */
 import { Suspense } from "react";
 import { SignUp } from "@clerk/nextjs";
+import { neuralFlyClerkAppearance } from "@/lib/clerk-theme";
+import { AuthFrame } from "@/components/AuthFrame";
 
 export default function SignUpPage() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-black px-4 py-10 text-center">
-      <img
-        src="/neuralfly-logo.png"
-        alt="NeuralFly"
-        className="h-16 w-16 object-contain"
-        draggable={false}
-      />
-      <div>
-        <h1 className="text-xl font-semibold text-zinc-100">
-          Create your NeuralFly account
-        </h1>
-        <p className="mt-1 text-sm text-zinc-400">
-          One account. Your AI keys stay in your browser.
-        </p>
-      </div>
+    <AuthFrame kicker="NeuralFly" title="Create your NeuralFly account">
       {/* Suspense: same Next 16 Cache Components rule as the sign-in page. */}
       <Suspense fallback={<p className="text-sm text-zinc-500">Loading sign-up…</p>}>
-        <SignUp />
+        {/* appearance = NeuralFly obsidian+gold theme (src/lib/clerk-theme.ts) */}
+        <SignUp appearance={neuralFlyClerkAppearance} />
       </Suspense>
-    </main>
+    </AuthFrame>
   );
 }

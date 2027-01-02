@@ -396,6 +396,177 @@ body {
   border-radius: 2px;
 }
 
+/* ===== Auth HUD backdrop & Clerk overrides (sign-in / sign-up) =====
+   Uses the shared `.nf-hex-hud` frame; only ambient haze + Clerk field overrides live here. */
+.auth-haze {
+  background:
+    radial-gradient(ellipse at 50% 48%, rgba(245, 196, 67, 0.11) 0%, transparent 56%),
+    radial-gradient(circle at 14% 18%, rgba(245, 196, 67, 0.08) 0%, transparent 38%),
+    radial-gradient(circle at 86% 82%, rgba(245, 196, 67, 0.07) 0%, transparent 40%);
+}
+
+/* ===== Clerk auth screens (sign-in / sign-up) theme polish =====
+   The orange "Development mode" strip only shows because the app runs on
+   Clerk TEST keys — it also disappears on its own once the Clerk instance
+   is switched to production mode in the Clerk dashboard. We hide it here
+   too so the page always looks finished and on-theme. */
+[data-clerk-dev-mode-notice] {
+  display: none !important;
+}
+
+/* Hide the provider badge row ("Secured by …") so the footer stays clean
+   and fully NeuralFly-styled. The sign-up link above it is kept. */
+.cl-footerItem {
+  display: none !important;
+}
+
+/* ===== Auth pages: Clerk widget overrides =====
+   The left wing already has the title and subtitle, so hide Clerk's own
+   "Sign in to NeuralFly / Welcome back…" header on the first step only.
+   Multi-step screens (code verification, etc.) keep their headers. */
+.auth-frame .cl-signIn-start .cl-header,
+.auth-frame .cl-signUp-start .cl-header {
+  display: none !important;
+}
+
+.auth-frame .cl-cardBox,
+.auth-frame .cl-card {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+.auth-frame .cl-main {
+  gap: 14px !important;
+}
+.auth-frame .cl-form {
+  gap: 12px !important;
+}
+.auth-frame .cl-socialButtons {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+.auth-frame .cl-socialButtonsBlockButton {
+  width: 100% !important;
+  max-width: 240px !important;
+  margin-inline: auto !important;
+  min-height: 40px !important;
+  padding: 9px 14px !important;
+  justify-content: center !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 10px !important;
+  background: #060608 !important;
+  box-shadow: none !important;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+.auth-frame .cl-socialButtonsBlockButton:hover {
+  border-color: rgba(245, 196, 67, 0.58) !important;
+  background: #0b0b0e !important;
+}
+.auth-frame .cl-socialButtonsBlockButton:active {
+  transform: translateY(1px);
+}
+.auth-frame .cl-socialButtonsBlockButton > span {
+  width: 100% !important;
+  justify-content: center !important;
+  gap: 10px !important;
+}
+.auth-frame .cl-socialButtonsProviderIcon,
+.auth-frame .cl-providerIcon {
+  width: 16px !important;
+  height: 16px !important;
+  background-size: 16px 16px !important;
+}
+.auth-frame .cl-socialButtonsBlockButtonText {
+  color: #f4f4f5 !important;
+  font-family: var(--font-sans) !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+}
+.auth-frame .cl-lastAuthenticationStrategyBadge {
+  display: none !important;
+}
+.auth-frame .cl-formFieldInput {
+  background: #050505 !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 10px !important;
+  color: #f4f4f5 !important;
+  font-size: 12.5px !important;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.auth-frame .cl-formFieldInput:hover {
+  border-color: rgba(255, 255, 255, 0.24) !important;
+}
+.auth-frame .cl-formFieldInput:focus,
+.auth-frame .cl-formFieldInput:focus-visible {
+  border-color: rgba(245, 196, 67, 0.72) !important;
+  box-shadow: 0 0 0 3px rgba(245, 196, 67, 0.14) !important;
+  outline: none !important;
+}
+.auth-frame .cl-formButtonPrimary {
+  min-height: 36px !important;
+  border-radius: 8px !important;
+  background: linear-gradient(135deg, #fde047 0%, #f5c443 50%, #eab308 100%) !important;
+  color: #020617 !important;
+  font-family: var(--font-display) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 12px rgba(234, 179, 8, 0.3) !important;
+  transition: filter 160ms ease, transform 160ms ease;
+}
+.auth-frame .cl-formButtonPrimary:hover {
+  filter: brightness(1.05);
+}
+
+/* Footer: centered link row with a subtle divider, no extra gap. */
+.auth-frame .cl-footer {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+}
+.auth-frame .cl-footerAction {
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 12px 0 0 !important;
+  justify-content: center !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.auth-frame .cl-footerActionText {
+  color: #71717a !important;
+  font-size: 12px !important;
+}
+.auth-frame .cl-footerActionLink {
+  color: #f5c443 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+
+/* Gradient-aware focus ring (no blue) */
+.auth-frame :focus-visible {
+  outline-color: #f5c443 !important;
+}
+
+/* 3-second yellow line trace around the hexagon border when clicking auth buttons */
+@keyframes nf-hex-charge {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.nf-hex-charge-stroke {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: nf-hex-charge 3s linear forwards;
+}
+
 /* Chat composer: hard-edged square dock with no border, subtle specular top edge,
    and warm golden focus state. Overflow remains visible so menus can open above it. */
 .nf-composer {
@@ -1546,7 +1717,8 @@ body {
   .nf-glitch-r,
   .nf-glitch-c,
   .nf-hud-spin,
-  .nf-hud-spin-reverse {
+  .nf-hud-spin-reverse,
+  .nf-hex-charge-stroke {
     animation: none !important;
   }
   .nf-lift:hover {

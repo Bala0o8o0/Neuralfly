@@ -75,6 +75,11 @@ import type {
   ToolPermission,
 } from "@/types/neuralfly";
 import { ProviderLogo } from "@/components/ProviderLogo";
+import {
+  HEX_HUD_BUTTON_CLIP,
+  HexCoreEmblem,
+  HexHudSvg,
+} from "@/components/HexHudFrame";
 import { ThemedSelect } from "@/components/ThemedSelect";
 import { getProviderMeta, PROVIDERS } from "@/lib/providers";
 
@@ -418,106 +423,7 @@ export function SlotConfigModal({
           >
             <div className="nf-hex-hud relative flex max-h-[90vh] w-full flex-col overflow-hidden px-8 py-8 sm:px-10 sm:py-9">
               {/* Symmetrical Mecha Hex-Core HUD SVG Frame (1:1 aligned with clip-path, thin 1px strokes) */}
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 100 100"
-                preserveAspectRatio="none"
-                className="nf-hex-hud-svg pointer-events-none absolute inset-0 z-10 h-full w-full"
-              >
-                {/* Outer thin chamfered silhouette */}
-                <polygon
-                  points="2.5,0.2 97.5,0.2 99.8,6 99.8,94 97.5,99.8 2.5,99.8 0.2,94 0.2,6"
-                  fill="none"
-                  stroke="var(--nf-hud-outer)"
-                  strokeWidth="0.85"
-                />
-
-                {/* Inner thin HUD frame */}
-                <polygon
-                  points="3.4,3 96.6,3 98.8,8 98.8,92 96.6,97 3.4,97 1.2,92 1.2,8"
-                  fill="none"
-                  stroke="var(--nf-hud-inner)"
-                  strokeWidth="0.6"
-                />
-
-                {/* 4 Gold Corner Brackets */}
-                <polyline
-                  points="1.2,22 1.2,8 3.4,3 9,3"
-                  fill="none"
-                  stroke="var(--nf-hud-accent)"
-                  strokeWidth="0.45"
-                />
-                <polyline
-                  points="98.8,22 98.8,8 96.6,3 91,3"
-                  fill="none"
-                  stroke="var(--nf-hud-accent)"
-                  strokeWidth="0.45"
-                />
-                <polyline
-                  points="1.2,78 1.2,92 3.4,97 9,97"
-                  fill="none"
-                  stroke="var(--nf-hud-accent)"
-                  strokeWidth="0.45"
-                />
-                <polyline
-                  points="98.8,78 98.8,92 96.6,97 91,97"
-                  fill="none"
-                  stroke="var(--nf-hud-accent)"
-                  strokeWidth="0.45"
-                />
-
-                {/* Top & bottom subtle angled HUD notch lines + gold accent bars */}
-                <polyline
-                  points="32,3 35,8 65,8 68,3"
-                  fill="none"
-                  stroke="var(--nf-hud-inner)"
-                  strokeWidth="0.6"
-                />
-                <polyline
-                  points="32,97 35,92 65,92 68,97"
-                  fill="none"
-                  stroke="var(--nf-hud-inner)"
-                  strokeWidth="0.6"
-                />
-                <line
-                  x1="37"
-                  y1="3"
-                  x2="46"
-                  y2="3"
-                  stroke="var(--nf-hud-accent)"
-                  strokeWidth="1.2"
-                />
-                <line
-                  x1="54"
-                  y1="3"
-                  x2="63"
-                  y2="3"
-                  stroke="var(--nf-hud-accent)"
-                  strokeWidth="1.2"
-                />
-                <line
-                  x1="37"
-                  y1="97"
-                  x2="46"
-                  y2="97"
-                  stroke="var(--nf-hud-accent)"
-                  strokeWidth="1.2"
-                />
-                <line
-                  x1="54"
-                  y1="97"
-                  x2="63"
-                  y2="97"
-                  stroke="var(--nf-hud-accent)"
-                  strokeWidth="1.2"
-                />
-
-                {/* Directional HUD triangle markers */}
-                <polygon points="50,4.8 49.4,6.3 50.6,6.3" fill="var(--nf-hud-accent)" />
-                <polygon points="50,95.2 49.4,93.7 50.6,93.7" fill="var(--nf-hud-accent)" />
-                <polygon points="2.2,50 3,49 3,51" fill="var(--nf-hud-accent)" />
-                <polygon points="97.8,50 97,49 97,51" fill="var(--nf-hud-accent)" />
-              </svg>
+              <HexHudSvg />
 
               {/* Top-right Close Button */}
               <button
@@ -537,49 +443,13 @@ export function SlotConfigModal({
               <div className="nf-scroll relative z-20 grid flex-1 items-center gap-6 overflow-y-auto pr-1 md:grid-cols-[minmax(0,1fr)_136px_minmax(0,1fr)] md:gap-5">
                 {/* CENTER HEX CORE + DONE BUTTON (first on mobile, middle on desktop) */}
                 <div className="order-1 flex min-w-0 flex-col items-center justify-center gap-4 md:order-2">
-                  <div className="relative flex h-[132px] w-[124px] items-center justify-center">
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 124 132"
-                      className="pointer-events-none absolute inset-0 h-full w-full drop-shadow-[0_0_18px_rgba(245,196,67,0.22)]"
-                    >
-                      {/* Outer Pointy-Top Hex */}
-                      <polygon
-                        points="62,4 118,35 118,97 62,128 6,97 6,35"
-                        fill={isDark ? "rgba(18, 18, 22, 0.72)" : "rgba(255, 255, 255, 0.85)"}
-                        stroke="var(--nf-hud-outer)"
-                        strokeWidth="1"
-                      />
-                      {/* Inner Beveled Hex */}
-                      <polygon
-                        points="62,15 107,40 107,92 62,117 17,92 17,40"
-                        fill={isDark ? "rgba(24, 22, 16, 0.55)" : "rgba(254, 252, 245, 0.82)"}
-                        stroke="var(--nf-hud-accent)"
-                        strokeWidth="1"
-                      />
-                      {/* Bevel facet lines */}
-                      <line x1="62" y1="4" x2="62" y2="15" stroke="var(--nf-hud-inner)" strokeWidth="0.75" />
-                      <line x1="118" y1="35" x2="107" y2="40" stroke="var(--nf-hud-inner)" strokeWidth="0.75" />
-                      <line x1="118" y1="97" x2="107" y2="92" stroke="var(--nf-hud-inner)" strokeWidth="0.75" />
-                      <line x1="62" y1="128" x2="62" y2="117" stroke="var(--nf-hud-inner)" strokeWidth="0.75" />
-                      <line x1="6" y1="97" x2="17" y2="92" stroke="var(--nf-hud-inner)" strokeWidth="0.75" />
-                      <line x1="6" y1="35" x2="17" y2="40" stroke="var(--nf-hud-inner)" strokeWidth="0.75" />
-                    </svg>
-                    <div
-                      className={`relative z-10 flex h-12 w-12 items-center justify-center ${
-                        isDark ? "text-amber-300" : "text-amber-600"
-                      }`}
-                    >
-                      <ProviderLogo provider={slot.provider} className="h-9 w-9" />
-                    </div>
-                  </div>
+                  <HexCoreEmblem isDark={isDark}>
+                    <ProviderLogo provider={slot.provider} className="h-9 w-9" />
+                  </HexCoreEmblem>
                   <button
                     type="button"
                     onClick={onClose}
-                    style={{
-                      clipPath:
-                        "polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px)",
-                    }}
+                    style={{ clipPath: HEX_HUD_BUTTON_CLIP }}
                     className="inline-flex h-8 items-center bg-gradient-to-br from-[#fde047] via-[#f5c443] to-[#eab308] px-6 font-display text-xs font-semibold text-slate-950 shadow-[0_2px_12px_rgba(234,179,8,0.35)] transition hover:brightness-105"
                   >
                     Done

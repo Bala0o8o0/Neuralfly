@@ -1602,11 +1602,11 @@ export function NeuralFlyWorkspace() {
       >
         {/* Left: Brand Identity */}
         <div className="flex items-center gap-3">
-          <div className="nf-chamfer flex h-9 w-9 shrink-0 items-center justify-center bg-gradient-to-br from-[#fde047] via-[#f5c443] to-[#d97706] p-1.5 shadow-[0_4px_16px_rgba(234,179,8,0.35)]">
+          <div className="nf-chamfer flex h-9 w-9 shrink-0 items-center justify-center border border-amber-400/45 bg-[#09090b] p-1 shadow-[0_4px_16px_rgba(234,179,8,0.25)]">
             <img
               src="/neuralfly-logo.png"
               alt="NeuralFly"
-              className="h-full w-full object-contain brightness-0"
+              className="h-full w-full object-contain"
               draggable={false}
             />
           </div>
@@ -2149,12 +2149,12 @@ export function NeuralFlyWorkspace() {
                       >
                         {messages.length === 0 && !sending && (
                           <div className="flex flex-1 flex-col items-center justify-center gap-5 py-10 text-center">
-                            <div className="nf-chamfer flex h-10 w-10 items-center justify-center bg-gradient-to-br from-[#fde047] via-[#f5c443] to-[#d97706] p-2 shadow-sm">
+                            <div className="nf-chamfer flex h-10 w-10 items-center justify-center border border-amber-400/45 bg-[#09090b] p-1.5 shadow-sm">
                               <img
                                 src="/neuralfly-logo.png"
                                 alt=""
                                 aria-hidden="true"
-                                className="h-full w-full object-contain brightness-0"
+                                className="h-full w-full object-contain"
                                 draggable={false}
                               />
                             </div>

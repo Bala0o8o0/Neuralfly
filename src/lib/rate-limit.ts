@@ -72,7 +72,15 @@ export async function rateLimitResponse(
   req: Request,
   bucket: RateBucket,
 ): Promise<NextResponse | null> {
-  const limiter = getLimiter(bucket);
+  // Limiter setup itself must NEVER crash the request (Phase 2 fix):
+  // a malformed Redis env must fail open, not cause a 500 error page.
+  let limiter: Ratelimit | null = null;
+  try {
+    limiter = getLimiter(bucket);
+  } catch (err) {
+    console.warn("[rate-limit] setup failed, allowing request:", err);
+    return null;
+  }
   if (!limiter) return null; // limiter off (no Upstash env) -> allow
 
   // Who is calling? Clerk session first, IP address as fallback.

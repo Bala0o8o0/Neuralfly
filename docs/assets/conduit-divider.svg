@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 36" width="960" height="36" role="img" aria-label="Animated golden energy conduit divider">
+  <defs>
+    <linearGradient id="fade" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f5c443" stop-opacity="0"/>
+      <stop offset="18%" stop-color="#f5c443" stop-opacity="0.55"/>
+      <stop offset="50%" stop-color="#fde047" stop-opacity="0.95"/>
+      <stop offset="82%" stop-color="#f5c443" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#f5c443" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-200%" width="140%" height="500%">
+      <feGaussianBlur stdDeviation="2.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <style>
+      .dash { stroke-dasharray: 10 18; animation: flow 1.6s linear infinite; }
+      .pulse { animation: breathe 2.6s ease-in-out infinite; }
+      @keyframes flow { to { stroke-dashoffset: -56; } }
+      @keyframes breathe { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
+    </style>
+  </defs>
+  <path d="M0 18 L440 18 L452 6 L508 6 L520 18 L960 18" fill="none" stroke="url(#fade)" stroke-opacity="0.28" stroke-width="1.2"/>
+  <path d="M0 18 L440 18 L452 6 L508 6 L520 18 L960 18" fill="none" stroke="url(#fade)" stroke-width="1.8" class="dash" filter="url(#glow)"/>
+  <g class="pulse" fill="#fde047" filter="url(#glow)">
+    <circle cx="440" cy="18" r="2.4"/>
+    <circle cx="452" cy="6" r="2"/>
+    <circle cx="508" cy="6" r="2"/>
+    <circle cx="520" cy="18" r="2.4"/>
+  </g>
+  <circle r="3" fill="#fef08a" filter="url(#glow)">
+    <animateMotion path="M0 18 L440 18 L452 6 L508 6 L520 18 L960 18" dur="3.4s" repeatCount="indefinite"/>
+  </circle>
+  <circle r="2.2" fill="#10b981" filter="url(#glow)">
+    <animateMotion path="M960 18 L520 18 L508 6 L452 6 L440 18 L0 18" dur="4.6s" begin="1.2s" repeatCount="indefinite"/>
+  </circle>
+</svg>

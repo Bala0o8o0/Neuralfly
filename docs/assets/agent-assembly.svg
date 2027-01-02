@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="960" height="300" role="img" aria-label="Animated Agent Builder: a glowing core connected to Memory, Plan, and Self-check helpers and the tools you choose">
+  <defs>
+    <radialGradient id="aura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f5c443" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="brain" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#f5c443"/>
+      <stop offset="100%" stop-color="#b45309" stop-opacity="0.15"/>
+    </radialGradient>
+    <linearGradient id="plate" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1c1c20"/>
+      <stop offset="50%" stop-color="#0b0b0d"/>
+      <stop offset="100%" stop-color="#141416"/>
+    </linearGradient>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M20 0 L0 0 L0 20" fill="none" stroke="#ffffff" stroke-opacity="0.03" stroke-width="0.8"/>
+    </pattern>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="3.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <style>
+      .ui { font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif; }
+      .trace { stroke-dasharray: 6 10; animation: dash 1.8s linear infinite; }
+      .ring { stroke-dasharray: 10 8; animation: dash-rev 6s linear infinite; }
+      .grow { stroke-dasharray: 220; stroke-dashoffset: 220; animation: grow 4s ease-in-out infinite; }
+      @keyframes dash { to { stroke-dashoffset: -48; } }
+      @keyframes dash-rev { to { stroke-dashoffset: 48; } }
+      @keyframes grow { 0% { stroke-dashoffset: 220; opacity: 0.15; } 45%,70% { stroke-dashoffset: 0; opacity: 0.9; } 100% { stroke-dashoffset: -220; opacity: 0.15; } }
+    </style>
+  </defs>
+
+  <rect width="960" height="300" fill="#000000"/>
+  <rect width="960" height="300" fill="url(#grid)"/>
+  <ellipse cx="310" cy="150" rx="250" ry="140" fill="url(#aura)"/>
+
+  <!-- Organic neural tendrils -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M310 148 C 250 96, 180 80, 120 104" stroke="#f5c443" stroke-opacity="0.6" stroke-width="1.6" class="grow"/>
+    <path d="M310 152 C 250 204, 180 220, 120 196" stroke="#10b981" stroke-opacity="0.55" stroke-width="1.6" class="grow" style="animation-delay:0.7s"/>
+    <path d="M310 148 C 370 96, 430 80, 490 104" stroke="#f5c443" stroke-opacity="0.6" stroke-width="1.6" class="grow" style="animation-delay:1.4s"/>
+    <path d="M310 152 C 370 204, 430 220, 490 196" stroke="#f5c443" stroke-opacity="0.5" stroke-width="1.6" class="grow" style="animation-delay:2.1s"/>
+  </g>
+  <g fill="#fef08a" filter="url(#glow)">
+    <circle r="2.6"><animateMotion path="M310 148 C 250 96, 180 80, 120 104" dur="3.2s" repeatCount="indefinite"/></circle>
+    <circle r="2.6" fill="#10b981"><animateMotion path="M310 152 C 250 204, 180 220, 120 196" dur="3.6s" begin="0.7s" repeatCount="indefinite"/></circle>
+    <circle r="2.6"><animateMotion path="M310 148 C 370 96, 430 80, 490 104" dur="3.4s" begin="1.4s" repeatCount="indefinite"/></circle>
+    <circle r="2.6"><animateMotion path="M310 152 C 370 204, 430 220, 490 196" dur="3.8s" begin="2.1s" repeatCount="indefinite"/></circle>
+  </g>
+
+  <!-- Central core -->
+  <g>
+    <polygon points="310,66 368,99 368,201 310,234 252,201 252,99" fill="url(#plate)" stroke="#52525b" stroke-width="1.2"/>
+    <polygon points="310,76 359,104 359,196 310,224 261,196 261,104" fill="none" stroke="#f5c443" stroke-opacity="0.45" stroke-width="1" class="ring"/>
+    <polygon points="310,88 348,110 348,190 310,212 272,190 272,110" fill="#0a0a0c" stroke="#f5c443" stroke-opacity="0.65" stroke-width="1.2"/>
+    <circle cx="310" cy="150" r="30" fill="url(#brain)" opacity="0.25" filter="url(#glow)">
+      <animate attributeName="r" values="26;34;26" dur="2.6s" repeatCount="indefinite"/>
+    </circle>
+    <g fill="none" stroke="#fde047" stroke-opacity="0.7" stroke-width="1">
+      <path d="M310 150 Q 292 134 282 142 M310 150 Q 328 134 338 142 M310 150 Q 290 168 284 160 M310 150 Q 330 168 336 160"/>
+    </g>
+    <g fill="#fef08a" filter="url(#glow)">
+      <circle cx="282" cy="142" r="2"><animate attributeName="opacity" values="0.3;1;0.3" dur="1.3s" repeatCount="indefinite"/></circle>
+      <circle cx="338" cy="142" r="2"><animate attributeName="opacity" values="1;0.3;1" dur="1.5s" repeatCount="indefinite"/></circle>
+      <circle cx="284" cy="160" r="2"><animate attributeName="opacity" values="0.4;1;0.4" dur="1.7s" repeatCount="indefinite"/></circle>
+      <circle cx="336" cy="160" r="2"><animate attributeName="opacity" values="1;0.4;1" dur="1.4s" repeatCount="indefinite"/></circle>
+    </g>
+  </g>
+
+  <!-- Helper cards -->
+  <g class="ui">
+    <g>
+      <rect x="94" y="82" width="128" height="56" rx="12" fill="url(#plate)" stroke="#3f3f46"/>
+      <circle cx="116" cy="110" r="5" fill="#f5c443" filter="url(#glow)"><animate attributeName="opacity" values="0.3;1;0.3" dur="2s" repeatCount="indefinite"/></circle>
+      <text x="132" y="107" font-size="13.5" font-weight="600" fill="#f4f4f5">Memory</text>
+      <text x="132" y="124" font-size="10.5" fill="#a1a1aa">Remembers you</text>
+    </g>
+    <g>
+      <rect x="84" y="160" width="138" height="56" rx="12" fill="url(#plate)" stroke="#3f3f46"/>
+      <circle cx="106" cy="188" r="5" fill="#10b981" filter="url(#glow)"><animate attributeName="opacity" values="1;0.3;1" dur="2.4s" repeatCount="indefinite"/></circle>
+      <text x="122" y="185" font-size="13.5" font-weight="600" fill="#f4f4f5">Plan</text>
+      <text x="122" y="202" font-size="10.5" fill="#a1a1aa">Step by step</text>
+    </g>
+    <g>
+      <rect x="94" y="238" width="128" height="48" rx="12" fill="url(#plate)" stroke="#3f3f46"/>
+      <circle cx="116" cy="262" r="5" fill="#f5c443" filter="url(#glow)"><animate attributeName="opacity" values="0.3;1;0.3" dur="1.8s" repeatCount="indefinite"/></circle>
+      <text x="132" y="259" font-size="13.5" font-weight="600" fill="#f4f4f5">Self-check</text>
+      <text x="132" y="274" font-size="10" fill="#a1a1aa">Reviews its answer</text>
+    </g>
+  </g>
+
+  <!-- Tool chips -->
+  <g class="ui" font-size="12.5">
+    <text x="540" y="84" font-size="13" fill="#a1a1aa">Tools you choose</text>
+    <g>
+      <rect x="540" y="104" width="166" height="44" rx="10" fill="url(#plate)" stroke="#3f3f46"/>
+      <rect x="540" y="104" width="3" height="44" rx="1.5" fill="#f5c443"><animate attributeName="opacity" values="0.2;1;0.2" dur="3.2s" repeatCount="indefinite"/></rect>
+      <text x="558" y="131" fill="#f4f4f5">Web &amp; research</text>
+      <circle cx="688" cy="126" r="3.2" fill="#10b981"><animate attributeName="opacity" values="0.3;1;0.3" dur="1.6s" repeatCount="indefinite"/></circle>
+    </g>
+    <g>
+      <rect x="720" y="104" width="176" height="44" rx="10" fill="url(#plate)" stroke="#3f3f46"/>
+      <rect x="720" y="104" width="3" height="44" rx="1.5" fill="#f5c443"><animate attributeName="opacity" values="0.2;1;0.2" dur="3.2s" begin="0.4s" repeatCount="indefinite"/></rect>
+      <text x="738" y="131" fill="#f4f4f5">Files &amp; documents</text>
+      <circle cx="878" cy="126" r="3.2" fill="#10b981"><animate attributeName="opacity" values="0.3;1;0.3" dur="1.6s" begin="0.4s" repeatCount="indefinite"/></circle>
+    </g>
+    <g>
+      <rect x="540" y="160" width="166" height="44" rx="10" fill="url(#plate)" stroke="#3f3f46"/>
+      <rect x="540" y="160" width="3" height="44" rx="1.5" fill="#f5c443"><animate attributeName="opacity" values="0.2;1;0.2" dur="3.2s" begin="0.8s" repeatCount="indefinite"/></rect>
+      <text x="558" y="187" fill="#f4f4f5">Your accounts</text>
+      <circle cx="688" cy="182" r="3.2" fill="#f5c443"><animate attributeName="opacity" values="0.3;1;0.3" dur="1.6s" begin="0.8s" repeatCount="indefinite"/></circle>
+    </g>
+    <g>
+      <rect x="720" y="160" width="176" height="44" rx="10" fill="url(#plate)" stroke="#3f3f46"/>
+      <rect x="720" y="160" width="3" height="44" rx="1.5" fill="#f5c443"><animate attributeName="opacity" values="0.2;1;0.2" dur="3.2s" begin="1.2s" repeatCount="indefinite"/></rect>
+      <text x="738" y="187" fill="#f4f4f5">Ask before acting</text>
+      <circle cx="878" cy="182" r="3.2" fill="#10b981"><animate attributeName="opacity" values="0.3;1;0.3" dur="1.6s" begin="1.2s" repeatCount="indefinite"/></circle>
+    </g>
+  </g>
+
+  <path d="M540 244 L430 244 L378 200" fill="none" stroke="#f5c443" stroke-opacity="0.2" stroke-width="5" stroke-linecap="round"/>
+  <path d="M540 244 L430 244 L378 200" fill="none" stroke="#f5c443" stroke-width="1.6" stroke-linecap="round" class="trace"/>
+  <circle r="3" fill="#fef08a" filter="url(#glow)">
+    <animateMotion path="M540 244 L430 244 L378 200" dur="2.6s" repeatCount="indefinite"/>
+  </circle>
+  <text x="718" y="262" text-anchor="middle" class="ui" font-size="11.5" fill="#a1a1aa">Every assistant gets only the powers you pick.</text>
+</svg>
